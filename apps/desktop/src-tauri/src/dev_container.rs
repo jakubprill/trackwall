@@ -297,7 +297,7 @@ fn connect_remote(remote: &RemoteDaemon) -> Result<(), Miss> {
         Err(daemon::RemoteRefusal::OtherVersion { version, .. }) => {
             Err(Miss::OtherVersion { version: short(&version), token: remote.token.clone() })
         }
-        Err(daemon::RemoteRefusal::Refused(reason)) => Err(Miss::NotYet(reason)),
+        Err(refusal) => Err(Miss::NotYet(refusal.into())),
     }
 }
 
@@ -335,6 +335,9 @@ fn running_container(docker: &Docker, folder: &str, ignore_case: bool) -> Result
     let ps = docker.run(&["ps", "--no-trunc", "--format", &label]).map_err(Miss::NotYet)?;
     container_in(&ps, folder, ignore_case).ok_or_else(|| Miss::NotYet(format!("No container opened from {folder} is running.")))
 }
+
+/// Windows and the default disk of macOS compare paths without case.
+const PATHS_IGNORE_CASE: bool = cfg!(any(windows, target_os = "macos"));
 
 /// Where the start looks and how paths compare there: without case on Windows and the default disk of macOS.
 struct Look<'a> {
@@ -491,6 +494,29 @@ fn update(look: &Look, dev: &DevContainer, connect: Connect, cancelled: &AtomicB
     }
 }
 
+/// The daemon of the saved dev container's running container, read again after the one the app uses refused its token
+/// (#585): the daemon restarted with a new one, which `docker exec` reads from `daemon.json` as "Start" does. Only a look,
+/// never a start: the daemon answered, so its container runs, and nothing is opened.
+fn renewed(look: &Look, dev: &DevContainer, connect: Connect) -> Result<RemoteDaemon, String> {
+    find_daemon(look, &dev.folder, connect, false).map_err(Miss::reason)
+}
+
+/// The new token of the remote daemon from the saved dev container, checked and saved like a pasted one so the next start
+/// of the app has it too; `None` without a saved dev container, where only the user can bring the token.
+pub fn renewed_token(app: &AppHandle) -> Option<Result<RemoteDaemon, String>> {
+    let dev = load(app)?;
+    let docker = Docker::system();
+    let look = Look { docker: &docker, ignore_case: PATHS_IGNORE_CASE };
+    let renewed = renewed(&look, &dev, &connect_remote);
+    if let Ok(remote) = &renewed {
+        // The token works now whether or not it is saved; unsaved, the next start of the app reads it again.
+        if let Err(err) = remote_daemon::save(app, remote) {
+            crate::report_error!("saving the dev container's new token: {err}");
+        }
+    }
+    Some(renewed)
+}
+
 /// One start at a time, which choosing another daemon cancels, so a start finishing late never overrides the choice.
 #[derive(Default)]
 pub struct DevContainerStart {
@@ -610,7 +636,7 @@ async fn exclusive(
     let cancelled = Arc::clone(&starting.cancelled);
     let outcome = tauri::async_runtime::spawn_blocking(move || {
         let docker = Docker::system();
-        let look = Look { docker: &docker, ignore_case: cfg!(any(windows, target_os = "macos")) };
+        let look = Look { docker: &docker, ignore_case: PATHS_IGNORE_CASE };
         work(&look, &dev, &cancelled)
     })
     .await
@@ -774,6 +800,26 @@ mod tests {
 
             assert_eq!(remote, Ok(Outcome::Connect(RemoteDaemon { port: 7700, token: TOKEN.into() })));
             assert!(!opened.get());
+        }
+
+        #[test]
+        fn reads_the_new_token_of_a_restarted_daemon_without_starting_or_opening_anything() {
+            let fake = fake("renewed", true);
+            run_daemon(&fake);
+
+            let renewed = renewed(&look(&fake), &dev("/home/me/dev", "/workspaces"), ACCEPT);
+
+            assert_eq!(renewed, Ok(RemoteDaemon { port: 7700, token: TOKEN.into() }));
+            assert_eq!(starts(&fake), 0);
+        }
+
+        #[test]
+        fn says_why_no_new_token_came_when_the_container_is_not_running() {
+            let fake = fake("renewed-stopped", true);
+
+            let renewed = renewed(&look(&fake), &dev("/home/me/dev", "/workspaces"), ACCEPT);
+
+            assert_eq!(renewed, Err("No container opened from /home/me/dev is running.".into()));
         }
 
         #[test]

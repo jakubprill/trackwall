@@ -178,10 +178,12 @@ pub fn ensure_daemon(home: &Path, cancel: &AtomicBool) -> Result<Connection, Str
 /// An authenticated request that changes nothing; `200` tells that the token is right. `DAEMON_INFO_PATH` in protocol.
 const DAEMON_INFO_PATH: &str = "/api/daemon/info";
 
-/// Why a remote daemon was not taken: another version, which waiting does not change, or any other reason.
+/// Why a remote daemon was not taken: another version, which waiting does not change, a token it no longer takes, which
+/// a dev container can give anew (ADR-139), or any other reason.
 #[derive(Debug, PartialEq)]
 pub enum RemoteRefusal {
     OtherVersion { port: u16, version: String },
+    TokenRefused { port: u16 },
     Refused(String),
 }
 
@@ -191,6 +193,11 @@ impl From<RemoteRefusal> for String {
             RemoteRefusal::OtherVersion { port, version } => format!(
                 "The daemon at 127.0.0.1:{port} is Trackwall {version}, but this app is {VERSION}. Update the older one so both \
                  are the same version, and click “Try again”."
+            ),
+            RemoteRefusal::TokenRefused { port } => format!(
+                "The daemon at 127.0.0.1:{port} did not accept the token: it gets a new one every time it starts. With the dev \
+                 container saved here, “Start the dev container and connect” reads the new one; otherwise paste the address \
+                 `trackwall-container address` prints in the container (its #code= works as well as a #token=)."
             ),
             RemoteRefusal::Refused(reason) => reason,
         }
@@ -226,10 +233,7 @@ pub fn connect_remote(remote: &RemoteDaemon) -> Result<Connection, RemoteRefusal
     }
     match http(port, DaemonLocation::Remote, "GET", DAEMON_INFO_PATH, Some(&remote.token)).map_err(|e| RemoteRefusal::Refused(e.into()))? {
         (200, _) => Ok(Connection::new(port, &remote.token, DaemonLocation::Remote)),
-        (401, _) => Err(RemoteRefusal::Refused(format!(
-            "The daemon at 127.0.0.1:{port} did not accept the token: it gets a new one every time it starts. \
-             Paste the address with its current token."
-        ))),
+        (401, _) => Err(RemoteRefusal::TokenRefused { port }),
         (status, _) => Err(RemoteRefusal::Refused(format!("The daemon at 127.0.0.1:{port} answered {status} to the token check."))),
     }
 }

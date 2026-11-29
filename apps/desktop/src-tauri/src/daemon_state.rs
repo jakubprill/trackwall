@@ -1,8 +1,9 @@
 //! The state of the shell's connection to the daemon (§5.4): start in the background, the UI waiting for the result, retry and stop.
 //! Guarantees that after `stop` the shell will not start the daemon again, so no exit path leaves an orphan.
 //! With a remote daemon (ADR-130) the same states hold, but "start" only connects and "stop" leaves the daemon running.
+//! A remote daemon that refuses its token may give a new one by itself (`Renew`, the saved dev container, #585).
 
-use crate::daemon::{self, Connection, DaemonLocation};
+use crate::daemon::{self, Connection, DaemonLocation, RemoteRefusal};
 use crate::remote_daemon::RemoteDaemon;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,12 +24,46 @@ enum Phase {
     Stopped,
 }
 
+/// The new token of a remote daemon that refused its own, read where the daemon keeps it: `None` when the app has no
+/// such place and only the user can bring it, otherwise the daemon (already checked) or why it could not be read.
+pub type Renew = Box<dyn Fn() -> Option<Result<RemoteDaemon, String>> + Send + Sync>;
+
+/// The remote daemon the app connects to, with the port and token it last took: a renewal may bring both, as "Start the
+/// dev container and connect" would.
+struct Remote {
+    daemon: Mutex<RemoteDaemon>,
+    renew: Renew,
+}
+
+impl Remote {
+    fn current(&self) -> RemoteDaemon {
+        self.daemon.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Connects with the saved token, and when the daemon refuses it, with a new one from `renew`.
+    fn connect(&self) -> Result<Connection, String> {
+        let refusal = match daemon::connect_remote(&self.current()) {
+            Err(refusal @ RemoteRefusal::TokenRefused { .. }) => refusal,
+            other => return other.map_err(String::from),
+        };
+        let renewed = match (self.renew)() {
+            None => return Err(refusal.into()),
+            Some(Err(why)) => return Err(format!("{} Reading the new token from the dev container failed: {why}", String::from(refusal))),
+            Some(Ok(renewed)) => renewed,
+        };
+        // `renew` checked it already: a second check would cost another trip through a slow forward (ADR-183).
+        let conn = Connection::new(renewed.port, &renewed.token, DaemonLocation::Remote);
+        *self.daemon.lock().unwrap_or_else(|e| e.into_inner()) = renewed;
+        Ok(conn)
+    }
+}
+
 /// The UI waits for the start result with the `daemon_connection` command; the tray and a second launch can retry or cancel the start.
 pub struct DaemonState {
     /// The state directory, resolved once when the shell starts; an error reaches the UI on a start attempt.
     home: Result<PathBuf, String>,
     /// Set once in `setup`, before the first start, from the saved file; switching it restarts the app.
-    remote: OnceLock<RemoteDaemon>,
+    remote: OnceLock<Remote>,
     phase: Mutex<Phase>,
     changed: Condvar,
     cancel: AtomicBool,
@@ -45,15 +80,17 @@ impl DaemonState {
         }
     }
 
-    /// Makes the shell connect to `remote` instead of starting its own daemon; only before the first start.
-    pub fn use_remote(&self, remote: RemoteDaemon) {
-        if self.remote.set(remote).is_err() {
+    /// Makes the shell connect to `remote` instead of starting its own daemon, taking a new token from `renew` when it
+    /// refuses the saved one; only before the first start.
+    pub fn use_remote(&self, remote: RemoteDaemon, renew: Renew) {
+        if self.remote.set(Remote { daemon: Mutex::new(remote), renew }).is_err() {
             crate::report_error!("a remote daemon was set twice; the app keeps the first until it restarts");
         }
     }
 
-    pub fn remote(&self) -> Option<&RemoteDaemon> {
-        self.remote.get()
+    /// The remote daemon with the token it last took, or `None` when the app runs its own.
+    pub fn remote(&self) -> Option<RemoteDaemon> {
+        self.remote.get().map(Remote::current)
     }
 
     /// Starts in the background if there has been no start yet or the previous one failed.
@@ -70,7 +107,7 @@ impl DaemonState {
         let me = Arc::clone(self);
         std::thread::spawn(move || {
             let result = match me.remote.get() {
-                Some(remote) => daemon::connect_remote(remote).map_err(String::from),
+                Some(remote) => remote.connect(),
                 None => me.home.clone().and_then(|home| daemon::ensure_daemon(&home, &me.cancel)),
             };
             *me.lock() = match result {
@@ -94,7 +131,7 @@ impl DaemonState {
             // Checked without the lock: a forwarded port can take seconds (ADR-183), and `ready`, `wait` and `stop` must
             // not wait for it. A remote daemon restarted on the same port answers health but no longer takes the token.
             let alive = match self.remote.get() {
-                Some(remote) => daemon::connect_remote(remote).is_ok(),
+                Some(remote) => daemon::connect_remote(&remote.current()).is_ok(),
                 None => daemon::health(conn.port, DaemonLocation::Local).as_deref() == Some(daemon::VERSION),
             };
             if alive {
@@ -110,8 +147,9 @@ impl DaemonState {
         true
     }
 
-    /// A remote daemon refused the token of the connection: it restarted with a new one (ADR-130), which only the user
-    /// can bring. The connection fails with that reason, as a start would, so every window shows the address field.
+    /// A remote daemon refused the token of the connection: it restarted with a new one (ADR-130). The connection starts
+    /// again, which reads the new token from the saved dev container (#585) or fails with the reason, so every window
+    /// asks for the connection again and gets the new one or the address field.
     /// The app's own daemon is left to `restart_if_down`, which a window's "Try again" calls. Returns whether the
     /// connection was dropped: not when a check made now finds the token taken after all (a one-off refusal).
     pub fn token_refused(self: &Arc<Self>) -> bool {
@@ -318,11 +356,16 @@ mod tests {
         RemoteDaemon { port, token: token.into() }
     }
 
+    /// No saved dev container: only the user can bring a new token.
+    fn no_renewal() -> Renew {
+        Box::new(|| None)
+    }
+
     #[test]
     fn with_a_remote_daemon_start_connects_to_it_with_its_token() {
         let (port, rx) = fake_daemon();
         let state = Arc::new(DaemonState::new(no_home()));
-        state.use_remote(remote(port, "secret"));
+        state.use_remote(remote(port, "secret"), no_renewal());
 
         state.start();
 
@@ -335,7 +378,7 @@ mod tests {
     fn quitting_the_app_leaves_a_remote_daemon_running() {
         let (port, rx) = fake_daemon();
         let state = Arc::new(DaemonState::new(no_home()));
-        state.use_remote(remote(port, "secret"));
+        state.use_remote(remote(port, "secret"), no_renewal());
         state.start();
         state.wait().expect("connection to the remote daemon");
 
@@ -350,7 +393,7 @@ mod tests {
     fn a_remote_daemon_that_rejects_the_token_fails_the_start_with_a_reason() {
         let port = rejecting_daemon();
         let state = Arc::new(DaemonState::new(no_home()));
-        state.use_remote(remote(port, "old"));
+        state.use_remote(remote(port, "old"), no_renewal());
 
         state.start();
 
@@ -361,7 +404,7 @@ mod tests {
     fn a_remote_daemon_nobody_answers_for_fails_the_start_with_a_reason() {
         let port = TcpListener::bind("127.0.0.1:0").expect("bind 127.0.0.1:0").local_addr().expect("address").port();
         let state = Arc::new(DaemonState::new(no_home()));
-        state.use_remote(remote(port, "secret"));
+        state.use_remote(remote(port, "secret"), no_renewal());
 
         state.start();
 
@@ -373,7 +416,7 @@ mod tests {
         // The daemon restarted on the same port: health still answers, the saved token no longer works.
         let port = rejecting_daemon();
         let state = Arc::new(DaemonState::new(no_home()));
-        state.use_remote(remote(port, "old"));
+        state.use_remote(remote(port, "old"), no_renewal());
         *state.lock() = Phase::Ready(Connection::new(port, "old", DaemonLocation::Remote));
 
         state.restart_if_down();
@@ -385,7 +428,7 @@ mod tests {
     fn a_session_list_refused_by_a_remote_daemon_fails_the_connection_with_the_token_reason() {
         let port = rejecting_daemon();
         let state = Arc::new(DaemonState::new(no_home()));
-        state.use_remote(remote(port, "old"));
+        state.use_remote(remote(port, "old"), no_renewal());
         let conn = Connection::new(port, "old", DaemonLocation::Remote);
         *state.lock() = Phase::Ready(conn.clone());
 
@@ -400,12 +443,97 @@ mod tests {
     fn a_one_off_refusal_keeps_the_connection_when_the_remote_daemon_takes_the_token_again() {
         let (port, _rx) = fake_daemon();
         let state = Arc::new(DaemonState::new(no_home()));
-        state.use_remote(remote(port, "secret"));
+        state.use_remote(remote(port, "secret"), no_renewal());
         *state.lock() = Phase::Ready(Connection::new(port, "secret", DaemonLocation::Remote));
 
         assert!(!state.token_refused());
 
         assert!(state.ready().is_some());
+    }
+
+    /// A daemon of the shell's version that takes only `token`, like one restarted with it.
+    fn daemon_with_token(token: &'static str) -> u16 {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind 127.0.0.1:0");
+        let port = listener.local_addr().expect("listening address").port();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let mut buf = [0u8; 4096];
+                let Ok(n) = stream.read(&mut buf) else { continue };
+                let request = String::from_utf8_lossy(&buf[..n]).into_owned();
+                let taken = request.starts_with("GET /api/health") || request.contains(&format!("Authorization: Bearer {token}\r\n"));
+                let (status, body) = if taken {
+                    ("200 OK", format!(r#"{{"ok":true,"data":{{"version":"{}"}}}}"#, daemon::VERSION))
+                } else {
+                    ("401 Unauthorized", r#"{"ok":false}"#.to_owned())
+                };
+                let _ = stream.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\n\r\n{body}", body.len()).as_bytes());
+            }
+        });
+        port
+    }
+
+    #[test]
+    fn a_remote_daemon_restarted_with_a_new_token_is_reconnected_with_the_token_from_the_dev_container() {
+        let port = daemon_with_token("new");
+        let state = Arc::new(DaemonState::new(no_home()));
+        state.use_remote(remote(port, "old"), Box::new(move || Some(Ok(remote(port, "new")))));
+
+        state.start();
+
+        assert_eq!(state.wait().expect("connection with the new token").token, "new");
+        assert_eq!(state.remote(), Some(remote(port, "new")));
+    }
+
+    #[test]
+    fn a_session_list_refused_after_a_restart_reconnects_with_the_token_from_the_dev_container() {
+        let port = daemon_with_token("new");
+        let state = Arc::new(DaemonState::new(no_home()));
+        state.use_remote(remote(port, "old"), Box::new(move || Some(Ok(remote(port, "new")))));
+        let conn = Connection::new(port, "old", DaemonLocation::Remote);
+        *state.lock() = Phase::Ready(conn.clone());
+
+        assert_eq!(daemon::sessions(&conn), Err(daemon::SessionsError::TokenRefused));
+        assert!(state.token_refused());
+
+        assert_eq!(state.wait().expect("connection with the new token").token, "new");
+    }
+
+    #[test]
+    fn a_new_token_that_could_not_be_read_from_the_dev_container_fails_the_start_with_both_reasons() {
+        let port = daemon_with_token("new");
+        let state = Arc::new(DaemonState::new(no_home()));
+        state.use_remote(remote(port, "old"), Box::new(|| Some(Err("Docker does not answer.".into()))));
+
+        state.start();
+
+        let err = state.wait().unwrap_err();
+        assert!(err.contains("did not accept the token"), "{err}");
+        assert!(err.ends_with("Reading the new token from the dev container failed: Docker does not answer."), "{err}");
+        assert_eq!(state.remote(), Some(remote(port, "old")));
+    }
+
+    #[test]
+    fn a_daemon_that_takes_the_saved_token_is_never_asked_for_a_new_one() {
+        let port = daemon_with_token("secret");
+        let state = Arc::new(DaemonState::new(no_home()));
+        state.use_remote(remote(port, "secret"), Box::new(|| panic!("no renewal while the token is taken")));
+
+        state.start();
+
+        assert_eq!(state.wait().expect("connection").token, "secret");
+    }
+
+    #[test]
+    fn without_a_dev_container_the_refusal_points_to_the_start_button_and_the_address() {
+        let port = rejecting_daemon();
+        let state = Arc::new(DaemonState::new(no_home()));
+        state.use_remote(remote(port, "old"), no_renewal());
+
+        state.start();
+
+        let err = state.wait().unwrap_err();
+        assert!(err.contains("“Start the dev container and connect”"), "{err}");
+        assert!(err.contains("trackwall-container address"), "{err}");
     }
 
     /// Like `fake_daemon`, but every answer waits `delay` first, as a port forwarded by VS Code's Dev Containers does while
@@ -431,7 +559,7 @@ mod tests {
     fn a_remote_daemon_whose_forwarded_port_takes_seconds_to_answer_stays_connected() {
         let port = slow_daemon(std::time::Duration::from_millis(2500));
         let state = Arc::new(DaemonState::new(no_home()));
-        state.use_remote(remote(port, "secret"));
+        state.use_remote(remote(port, "secret"), no_renewal());
         *state.lock() = Phase::Ready(Connection::new(port, "secret", DaemonLocation::Remote));
 
         assert!(!state.restart_if_down());
@@ -443,7 +571,7 @@ mod tests {
     fn checking_a_slow_remote_daemon_does_not_hold_up_the_rest_of_the_shell() {
         let port = slow_daemon(std::time::Duration::from_millis(2500));
         let state = Arc::new(DaemonState::new(no_home()));
-        state.use_remote(remote(port, "secret"));
+        state.use_remote(remote(port, "secret"), no_renewal());
         *state.lock() = Phase::Ready(Connection::new(port, "secret", DaemonLocation::Remote));
         let checking = Arc::clone(&state);
         let check = std::thread::spawn(move || checking.restart_if_down());

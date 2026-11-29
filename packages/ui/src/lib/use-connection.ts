@@ -41,7 +41,8 @@ export interface ConnectionHandle {
 
 /**
  * The shell's word that the connection failed while in use: a remote daemon refused the token after it restarted with a
- * new one (ADR-130). The name is also in `apps/desktop/src-tauri/src/attention.rs`.
+ * new one (ADR-130), which the shell reads from a saved dev container (ADR-139) or the user pastes. The name is also in
+ * `apps/desktop/src-tauri/src/attention.rs`.
  */
 const CONNECTION_LOST_EVENT = "daemon-connection-lost";
 
@@ -105,7 +106,8 @@ export function useConnection(): ConnectionHandle {
     );
   }, []);
 
-  // The views go, and the shell's reason (with the field for the new address, `ConnectionState`) takes their place.
+  // The views go, and the connection with the token the shell read anew, or the shell's reason (with the field for the
+  // new address, `ConnectionState`), takes their place.
   useEffect(() => {
     if (!inDesktopShell()) return;
     const unlisten = listen(CONNECTION_LOST_EVENT, () => {
