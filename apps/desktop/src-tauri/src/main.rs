@@ -187,7 +187,8 @@ fn main() {
         ])
         .setup(move |app| {
             if let Some(remote) = remote_daemon::load(app.handle()) {
-                state.use_remote(remote);
+                let app = app.handle().clone();
+                state.use_remote(remote, Box::new(move || dev_container::renewed_token(&app)));
             }
             state.start();
             // Files of the version this one replaced (ADR-53); in the background, because they are freed only once it exits.

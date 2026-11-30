@@ -26,8 +26,8 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::{AppHandle, Emitter, Manager, UserAttentionType};
 
 const POLL: Duration = Duration::from_secs(2);
-/// Sent to every window when a remote daemon refused the token on the session list and the connection failed with that
-/// reason (`DaemonState::token_refused`).
+/// Sent to every window when a remote daemon refused the token on the session list and the connection started again
+/// (`DaemonState::token_refused`), with the token read anew from the dev container or failing with the reason.
 const CONNECTION_LOST_EVENT: &str = "daemon-connection-lost";
 /// Tray menu item ids; a session or proposal item is a prefix plus its id.
 pub const MENU_SHOW: &str = "show";

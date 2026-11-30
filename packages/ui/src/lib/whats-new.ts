@@ -38,6 +38,12 @@ export interface WhatsNewEntry {
  */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "dev-container-reconnects",
+    title: "The app reconnects to a restarted dev container",
+    text: "With the dev container saved under Daemon in a container, the app reads Trackwall's new token from the container after it restarts and reconnects by itself, without pasting an address.",
+    show: { place: { kind: "settings", category: "app" } },
+  },
+  {
     id: "monorepo-package-mise-tasks",
     title: "mise tasks of monorepo packages",
     text: "A package folder with its own mise.toml now has its own box in a repo's mise tasks, and Run starts its tasks in that folder; agents run them as //<package>:<task>.",
@@ -60,12 +66,6 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     title: "Failed tests open to their stack trace",
     text: "Click a failed test in a task's Verification to see what it expected, what it got and where in your code it failed, open that line in VS Code, and hand the test to the agent with Fix this.",
     show: { place: { kind: "view", view: "sessions" } },
-  },
-  {
-    id: "settings-in-the-store",
-    title: "Settings in the workspace store",
-    text: "Turn on Keep Trackwall and Copilot CLI settings in the store, and workspace.yaml and your Copilot CLI settings get a history in git, with the tokens in mcp-config.json masked, and a new container gets them back with Restore settings from the store.",
-    show: { place: { kind: "settings", category: "workspace" } },
   },
   {
     id: "tips",

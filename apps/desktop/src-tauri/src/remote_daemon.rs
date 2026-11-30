@@ -132,10 +132,15 @@ pub fn refuse_own_daemon(state: &DaemonState, port: u16) -> Result<(), String> {
 
 /// Saves a remote daemon that `daemon::connect_remote` accepted and restarts the app to use it.
 pub fn switch_to(app: &AppHandle, remote: &RemoteDaemon) -> Result<(), String> {
-    let path = json_file::config_file(app, FILE).ok_or("the system gives the app no configuration directory")?;
-    json_file::save_private(&path, remote).map_err(|e| format!("{}: {e}", path.display()))?;
+    save(app, remote)?;
     restart(app);
     Ok(())
+}
+
+/// Saves a remote daemon that `daemon::connect_remote` accepted, for the next start of the app.
+pub fn save(app: &AppHandle, remote: &RemoteDaemon) -> Result<(), String> {
+    let path = json_file::config_file(app, FILE).ok_or("the system gives the app no configuration directory")?;
+    json_file::save_private(&path, remote).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Forgets the remote daemon and restarts the app, which then starts its own.
