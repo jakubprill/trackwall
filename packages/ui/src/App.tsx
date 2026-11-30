@@ -18,6 +18,7 @@ import { SupervisorPanel } from "@/components/SupervisorPanel";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { WhatsNew } from "@/components/WhatsNew";
 import { inDesktopShell, reportShown, START_PARAMS, startFromLocation } from "@/lib/app-window";
+import { itemsAskedToClose } from "@/lib/close-requests";
 import type { PaletteAction } from "@/lib/command-palette";
 import { containerAttentionCount } from "@/lib/container-health";
 import { DaemonPlaceContext, useDaemonPlace } from "@/lib/desktop";
@@ -39,6 +40,7 @@ import { readSupervisorLayout, type SupervisorLayout, saveSupervisorLayout, unfo
 import { ShowTrackwallTarget } from "@/lib/trackwall-link";
 import { useAppMenu } from "@/lib/use-app-menu";
 import { useAppUpdate } from "@/lib/use-app-update";
+import { useBoard } from "@/lib/use-board";
 import { useConnection } from "@/lib/use-connection";
 import { CONTAINER_HEALTH_PACE, useContainerHealth } from "@/lib/use-container-health";
 import { useDaemonEvents, useDaemonLost } from "@/lib/use-daemon-events";
@@ -165,6 +167,10 @@ export function App() {
   const repoWatch = useRepoWatch(useMemo(() => events?.feed("repos.changed"), [events]));
   const warmupLive = useMemo(() => events?.feed("cards.warmup.changed"), [events]);
   const boardLive = useMemo(() => events?.feed("board.changed"), [events]);
+  // Plan's icon counts the items agents ask to close, so the questions show from every view with Home off the bar;
+  // Home and Plan take the same read (ADR-306).
+  const board = useBoard(conn, boardLive);
+  const askedToClose = useMemo(() => itemsAskedToClose(board.data?.items ?? []).length, [board.data]);
   const mcpCallsLive = useMemo(() => events?.feed("mcp.calls.changed"), [events]);
   const terminalsLive = useMemo(() => events?.feed("terminals.changed"), [events]);
   const outcomes = useTaskOutcomes(conn, events);
@@ -277,7 +283,7 @@ export function App() {
                 active={view}
                 onSelect={setView}
                 newWindow={newWindow}
-                badges={{ sessions: attentionCount(sessions.data), settings: containerWarnings }}
+                badges={{ sessions: attentionCount(sessions.data), plan: askedToClose, settings: containerWarnings }}
               />
               <div className="flex min-w-0 flex-1 flex-col">
                 {appUpdate && <UpdateBanner handle={appUpdate} />}
@@ -325,7 +331,7 @@ export function App() {
                         <HomeView
                           conn={conn}
                           runningLive={runningLive}
-                          boardLive={boardLive}
+                          board={board}
                           eventsLost={eventsLost}
                           repoWatch={repoWatch}
                           sessions={sessions}
@@ -382,7 +388,7 @@ export function App() {
                       {conn && view === "plan" && (
                         <PlanView
                           conn={conn}
-                          boardLive={boardLive}
+                          board={board}
                           sessions={sessions.data}
                           outcomes={outcomes.byTask}
                           openItem={planItem}

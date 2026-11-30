@@ -14,9 +14,11 @@ import {
  * items in their order. Indent and outdent are moves the daemon makes (`board/move`); here only where they lead.
  */
 
-/** What the left column selects: the inbox, or one project with its tree. */
-/** What the left column of Plan selects: the inbox, a business project, or the workspace knowledge (ADR-170). */
-export type PlanPlace = { kind: "inbox" } | { kind: "project"; id: string } | { kind: "knowledge" };
+/**
+ * What the left column of Plan selects: the inbox, a business project, the workspace knowledge (ADR-170), or the items
+ * agents ask to close (ADR-306).
+ */
+export type PlanPlace = { kind: "inbox" } | { kind: "project"; id: string } | { kind: "knowledge" } | { kind: "close-requests" };
 
 /** A move as `board/move` takes it: under `parent`, before `before` (`null`: last). */
 export interface ItemMove {

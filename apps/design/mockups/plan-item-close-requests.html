@@ -75,6 +75,13 @@ p { margin: 0; line-height: 1.5; max-width: 75ch; color: var(--muted-fg); }
 .ask { border: 1px solid var(--ok-line); background: var(--ok-bg); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .ask b { font-weight: 600; }
 .ask ul { margin: 0; padding-left: 18px; line-height: 1.55; }
+/* View bar with badges */
+.bar { width: 44px; border-right: 1px solid var(--border); flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 12px; }
+.ico { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); position: relative; display: grid; place-items: center; font-family: var(--font-mono); font-size: 10px; color: var(--muted-fg); }
+.ico.on { border-color: var(--primary); color: var(--primary); }
+.badge { position: absolute; top: -6px; right: -8px; background: var(--primary); color: var(--primary-foreground); border-radius: 8px; font-size: 9px; padding: 0 4px; line-height: 14px; }
+.asked-list { display: flex; flex-direction: column; gap: 6px; max-width: 620px; }
+.asked-list .qi { border: 1px solid var(--border); margin: 0; padding: 10px 12px; }
 /* Copilot CLI dialog */
 .term { flex: 1; background: oklch(0.12 0.005 285); font-family: var(--font-mono); font-size: 12px; padding: 16px 20px; line-height: 1.6; color: var(--fg); }
 .term .box { border: 1px solid var(--border); padding: 8px 12px; border-radius: 4px; max-width: 760px; }
@@ -183,6 +190,52 @@ p { margin: 0; line-height: 1.5; max-width: 75ch; color: var(--muted-fg); }
         <div style="font-size:17px;font-weight:500">Cache product prices in shop-bff for 30 s</div>
         <div class="muted" style="line-height:1.55">The product page calls pricing on every render; a short cache would cut the p95 by half.</div>
         <div><span class="chip">shop-bff</span></div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="frame-block">
+    <h2>6. Without Home: Plan counts and lists them <span class="state chosen">built</span></h2>
+    <p>Home has no icon on the view bar until the user shows it, so the questions cannot live only there. Plan's icon counts the items agents ask to close, as Sessions' icon counts the sessions waiting. In Plan, “Asks to close” stands first among the places, above the inbox, while there is any question; it lists the same rows as Home, with “Close” and “Keep open”, and a click on a title opens the item with its question. The link in the agent's answer still opens the item directly.</p>
+    <div class="frame-wrap"><div class="window" style="height:440px">
+      <div class="bar">
+        <div class="ico">S<span class="badge">1</span></div>
+        <div class="ico">R</div>
+        <div class="ico">O</div>
+        <div class="ico on">P<span class="badge">3</span></div>
+        <div class="ico">F</div>
+      </div>
+      <div class="places">
+        <div class="hud" style="padding:4px 16px 8px">Plan</div>
+        <div class="pl on"><span>☑ Asks to close</span><span class="muted">3</span></div>
+        <div class="pl"><span>Inbox</span><span class="muted">3</span></div>
+        <div class="pl"><span>Knowledge</span></div>
+        <div class="hud" style="padding:12px 16px 4px">Projects</div>
+        <div class="pl"><span>Checkout redesign</span><span class="muted">2/9</span></div>
+        <div class="pl"><span>Price changes</span><span class="muted">0/2</span></div>
+      </div>
+      <div class="outline">
+        <div style="font-size:17px;font-weight:500;padding-bottom:6px">Asks to close</div>
+        <div class="asked-list">
+          <div class="qi">
+            <div class="title">Show the delivery estimate on the cart page</div>
+            <div class="path">Inbox</div>
+            <div class="why">An agent: done by the task “Delivery estimate in cart”, merged.</div>
+            <div class="acts"><span class="btn sm pri">Close</span><span class="btn sm gh">Keep open</span></div>
+          </div>
+          <div class="qi">
+            <div class="title">Cache product prices in shop-bff for 30 s</div>
+            <div class="path">Checkout redesign › Pricing</div>
+            <div class="why">The agent of “Cache product prices”: the cache and its test are merged into the task branch, review passed.</div>
+            <div class="acts"><span class="btn sm pri">Close</span><span class="btn sm gh">Keep open</span></div>
+          </div>
+          <div class="qi">
+            <div class="title">Make the cache expiry a setting</div>
+            <div class="path">Checkout redesign › Pricing › Cache product prices…</div>
+            <div class="why">The agent of “Cache product prices”: the expiry is read from pricing.cache-ttl.</div>
+            <div class="acts"><span class="btn sm pri">Close</span><span class="btn sm gh">Keep open</span></div>
+          </div>
+        </div>
       </div>
     </div></div>
   </section>

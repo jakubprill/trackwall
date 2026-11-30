@@ -3,6 +3,7 @@ import { type HomeKey, type HomeModel, repoKey, repoNeedsYou, sessionKey } from 
 import { Activity, CheckCheck, HardDrive, Lightbulb, ListChecks } from "lucide-react";
 import type { ReactNode } from "react";
 import { CloseAllButton } from "@/components/CloseAllButton";
+import { CloseRequestRow } from "@/components/CloseRequestRow";
 import { Loading } from "@/components/Loading";
 import { QueueItem } from "@/components/QueueItem";
 import { SessionStateLabel } from "@/components/SessionStateLabel";
@@ -15,7 +16,6 @@ import { proposalName, taskName } from "@/lib/session-entries";
 import { PROPOSAL_STATUS, sessionTitle } from "@/lib/session-state";
 import { UNPUSHED_NOTE, type UnpushedRow } from "@/lib/unpushed-work";
 import type { CloseAll } from "@/lib/use-close-all";
-import { CloseRequestRow } from "./CloseRequestRow.tsx";
 
 /**
  * The queue on the left of the dashboard: first sessions that are waiting for you or ended with an error, then task
@@ -148,7 +148,7 @@ export function NeedsYouPanel({
             <ListChecks className="text-success size-3" aria-hidden />
             Asks to close <span className="text-primary">{`// ${twoDigits(asked.length)}`}</span>
           </h2>
-          <ul aria-label="Plan items an agent asks to close" className="max-h-72 shrink-0 overflow-y-auto px-2">
+          <ul aria-label="Plan items an agent asks to close" className="px-2">
             {asked.map((item) => (
               <CloseRequestRow
                 key={item.id}

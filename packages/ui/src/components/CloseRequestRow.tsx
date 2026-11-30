@@ -2,15 +2,17 @@ import { CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { AskedItem } from "@/lib/close-requests";
 import { useAction } from "@/lib/use-action";
+import { cn } from "@/lib/utils";
 
 /**
- * One item an agent asks to close, in Home's "Needs you" (ADR-306): its title, which opens it in Plan, where it lies,
+ * One item an agent asks to close, in Home's "Needs you" and Plan's "Asks to close" (ADR-306): its title, which opens it in Plan, where it lies,
  * who asks and why in two lines, and "Close" and "Keep open" right there.
  */
 export function CloseRequestRow({
   item,
   place,
   asker,
+  selected = false,
   onOpen,
   answer,
   onAnswered,
@@ -20,6 +22,8 @@ export function CloseRequestRow({
   place: string;
   /** Who asks, `closeRequestAsker`. */
   asker: string;
+  /** The item whose panel is open beside the list, in Plan. */
+  selected?: boolean;
   onOpen: () => void;
   answer: (close: boolean) => Promise<unknown>;
   onAnswered: () => void;
@@ -27,7 +31,7 @@ export function CloseRequestRow({
   const action = useAction(answer, onAnswered);
   const why = `${asker}: ${item.closeRequest.reason}`;
   return (
-    <li className="flex flex-col gap-1 rounded-md px-2 py-2">
+    <li aria-current={selected ? "true" : undefined} className={cn("flex flex-col gap-1 rounded-md px-2 py-2", selected && "bg-accent")}>
       <button type="button" onClick={onOpen} className="w-full truncate text-left text-sm font-medium hover:underline" title={item.title}>
         {item.title}
       </button>
@@ -35,7 +39,7 @@ export function CloseRequestRow({
       <span className="text-muted-foreground line-clamp-2 text-xs break-words" title={why}>
         {why}
       </span>
-      <span className="flex gap-2 pt-0.5">
+      <span className="flex flex-wrap gap-2 pt-0.5">
         <Button variant="outline" size="sm" onClick={() => action.run(true)} disabled={action.pending}>
           <CheckCheck /> Close
         </Button>

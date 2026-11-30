@@ -13,7 +13,7 @@ import type { TipId } from "./tips.ts";
  */
 
 /** Where "Show" takes the user: a command of the command palette, which `App` carries out as it does the palette's. */
-export type WhatsNewPlace = Extract<PaletteAction<"sessions" | "repos">, { kind: "view" | "settings" | "new-session" }>;
+export type WhatsNewPlace = Extract<PaletteAction<"sessions" | "repos" | "plan">, { kind: "view" | "settings" | "new-session" }>;
 
 /** What "Show" of an entry does: opens the place, and shows the tip there. */
 export interface WhatsNewShow {
@@ -40,7 +40,8 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
     id: "agents-ask-to-close-plan-items",
     title: "Agents ask to close Plan items",
-    text: "An agent that finished an item's work asks you to close it instead of telling you to: answer with Close or Keep open under Asks to close on Home or on the item in Plan, and every item an agent names is a link that opens it.",
+    text: "An agent that finished an item's work asks you to close it instead of telling you to: Plan's icon counts them, and Asks to close in Plan lists them with Close and Keep open; every item an agent names is a link that opens it.",
+    show: { place: { kind: "view", view: "plan" } },
   },
   {
     id: "dev-container-reconnects",

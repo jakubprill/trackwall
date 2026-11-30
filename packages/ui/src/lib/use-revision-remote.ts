@@ -7,7 +7,7 @@ import { type RemoteHandle, useRemote } from "./use-remote.ts";
  * the revision grows, and as a fallback every `livePollMs` while the events are live, every `pollMs` without them.
  */
 export function useRevisionRemote<T>(
-  load: () => Promise<T>,
+  load: (() => Promise<T>) | undefined,
   live: LiveFeed<{ revision: number }> | undefined,
   pace: { livePollMs: number; pollMs: number },
 ): RemoteHandle<T> {

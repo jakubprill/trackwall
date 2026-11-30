@@ -141,7 +141,7 @@ export function layoutFaults(scope: string | null): string[] {
     try {
       const marks = [
         ...shown.map((t) => ({ name: `"${t.text.slice(0, 40)}"`, el: t.parent, box: () => shownFirstLine(t.node, t.parent) })),
-        ...[...svgs, ...stripes].map((el) => ({ name: iconName(el), el, box: () => el.getBoundingClientRect() })),
+        ...[...svgs, ...stripes].map((el) => ({ name: iconName(el), el, box: () => shownPart(el) })),
       ];
       for (const mark of marks) {
         const over = paintedAbove(mark.el, inView(mark.el, mark.box));
@@ -206,12 +206,23 @@ export function layoutFaults(scope: string | null): string[] {
     return null;
   }
 
-  /** The middle of a mark, scrolled into the window first when it is out of it: hit testing sees only the window. */
+  /**
+   * The middle of a mark, scrolled into view first when it is out of the window or scrolled out of a list around it:
+   * hit testing sees only the window, and at a mark a scrolling box has hidden it finds that box.
+   */
   function inView(el: Element, box: () => DOMRect | undefined): DOMPoint | null {
     const at = middle(box());
-    if (at === null || (at.x >= 0 && at.y >= 0 && at.x < window.innerWidth && at.y < window.innerHeight)) return at;
+    if (at !== null && at.x >= 0 && at.y >= 0 && at.x < window.innerWidth && at.y < window.innerHeight) return at;
     el.scrollIntoView({ block: "center", inline: "center" });
     return middle(box());
+  }
+
+  /** The part of an icon or a stripe that shows, where it is now: what the boxes around it do not clip away. */
+  function shownPart(el: Element): DOMRect | undefined {
+    let shown: DOMRect | null = el.getBoundingClientRect();
+    for (let at: Element | null = el.parentElement; shown !== null && at !== null; at = at.parentElement)
+      shown = clipped(shown, at.getBoundingClientRect(), getComputedStyle(at));
+    return shown ?? undefined;
   }
 
   /** The part of the text's first line that shows, where it is now. */

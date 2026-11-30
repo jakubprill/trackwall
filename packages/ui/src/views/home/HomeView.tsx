@@ -1,4 +1,4 @@
-import { type BoardRevision, graphApi, type HealthWarning, type RunningMiseTask, type SessionList } from "@trackwall/protocol";
+import { graphApi, type HealthWarning, type RunningMiseTask, type SessionList } from "@trackwall/protocol";
 import { type HomeKey, parseHomeKey } from "@trackwall/scene/model";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -15,7 +15,7 @@ import type { SessionSelection } from "@/lib/session-entries";
 import type { SettingsCategory } from "@/lib/settings-categories";
 import { DARK_ISLAND } from "@/lib/theme";
 import { unpushedRows } from "@/lib/unpushed-work";
-import { useBoard } from "@/lib/use-board";
+import type { BoardRemote } from "@/lib/use-board";
 import { useCloseAll } from "@/lib/use-close-all";
 import { type RemoteHandle, useRemote } from "@/lib/use-remote";
 import { useRepoList } from "@/lib/use-repo-list";
@@ -48,7 +48,7 @@ const HomeCanvas = lazy(() => import("./HomeCanvas.tsx").then((m) => ({ default:
 export function HomeView({
   conn,
   runningLive,
-  boardLive,
+  board,
   eventsLost,
   repoWatch,
   sessions,
@@ -60,8 +60,8 @@ export function HomeView({
   onOpenSettings,
 }: {
   conn: Connection;
-  /** The board's revision from the events, for the items an agent asks to close (ADR-306). */
-  boardLive: LiveFeed<BoardRevision> | undefined;
+  /** The board, read once in `App`, for the items an agent asks to close (ADR-306). */
+  board: BoardRemote;
   /** Running mise tasks from the events; `undefined` for a moment after a connection change, and polled until then. */
   runningLive: LiveFeed<RunningMiseTask[]> | undefined;
   /** The events connection to the daemon dropped and has not come back (`DaemonEvents.isLost`). */
@@ -92,7 +92,6 @@ export function HomeView({
   const [hovered, setHovered] = useState<HomeKey | null>(null);
   const [unavailable, setUnavailable] = useState<string>();
   const closeAll = useCloseAll(conn, sessions);
-  const board = useBoard(conn, boardLive);
   const closeRequests: CloseRequests = {
     items: board.data?.items ?? [],
     tasks: sessions.data?.tasks ?? [],

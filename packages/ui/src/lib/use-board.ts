@@ -1,8 +1,9 @@
-import { type BoardRevision, boardApi } from "@trackwall/protocol";
-import { useCallback } from "react";
+import { type Board, type BoardRevision, boardApi } from "@trackwall/protocol";
+import { useMemo } from "react";
 import { post } from "./api.ts";
 import type { Connection } from "./connection.ts";
 import type { LiveFeed } from "./daemon-events.ts";
+import type { RemoteHandle } from "./use-remote.ts";
 import { useRevisionRemote } from "./use-revision-remote.ts";
 
 /**
@@ -11,7 +12,11 @@ import { useRevisionRemote } from "./use-revision-remote.ts";
  */
 const PACE = { livePollMs: 30_000, pollMs: 5000 };
 
-export function useBoard(conn: Connection, live: LiveFeed<BoardRevision> | undefined) {
-  const load = useCallback(() => post(conn, boardApi.board, {}), [conn]);
+/** The board as a view reads it; `App` reads it once for the view bar's count, Home and Plan (ADR-306). */
+export type BoardRemote = RemoteHandle<Board>;
+
+/** Without a connection nothing is read. */
+export function useBoard(conn: Connection | undefined, live: LiveFeed<BoardRevision> | undefined): BoardRemote {
+  const load = useMemo(() => conn && (() => post(conn, boardApi.board, {})), [conn]);
   return useRevisionRemote(load, live, PACE);
 }
