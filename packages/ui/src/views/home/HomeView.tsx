@@ -1,10 +1,11 @@
-import { graphApi, type HealthWarning, type RunningMiseTask, type SessionList } from "@trackwall/protocol";
+import { type BoardRevision, graphApi, type HealthWarning, type RunningMiseTask, type SessionList } from "@trackwall/protocol";
 import { type HomeKey, parseHomeKey } from "@trackwall/scene/model";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Loading } from "@/components/Loading";
 import { Button } from "@/components/ui/button";
 import { post } from "@/lib/api";
+import { answerCloseRequest } from "@/lib/close-requests";
 import type { Connection } from "@/lib/connection";
 import type { LiveFeed } from "@/lib/daemon-events";
 import { daemonWork, homeDaemonRunning, homeHasObject, homeModel } from "@/lib/home-model";
@@ -14,6 +15,7 @@ import type { SessionSelection } from "@/lib/session-entries";
 import type { SettingsCategory } from "@/lib/settings-categories";
 import { DARK_ISLAND } from "@/lib/theme";
 import { unpushedRows } from "@/lib/unpushed-work";
+import { useBoard } from "@/lib/use-board";
 import { useCloseAll } from "@/lib/use-close-all";
 import { type RemoteHandle, useRemote } from "@/lib/use-remote";
 import { useRepoList } from "@/lib/use-repo-list";
@@ -23,7 +25,7 @@ import { useServices } from "@/lib/use-services";
 import { useUnpushedWork } from "@/lib/use-unpushed-work";
 import { HomeDetails } from "./HomeDetails.tsx";
 import { HomeHoverCard } from "./HomeHoverCard.tsx";
-import { NeedsYouPanel } from "./NeedsYouPanel.tsx";
+import { type CloseRequests, NeedsYouPanel } from "./NeedsYouPanel.tsx";
 import { ProjectsFolderNeeded } from "./ProjectsFolderNeeded.tsx";
 
 /**
@@ -46,16 +48,20 @@ const HomeCanvas = lazy(() => import("./HomeCanvas.tsx").then((m) => ({ default:
 export function HomeView({
   conn,
   runningLive,
+  boardLive,
   eventsLost,
   repoWatch,
   sessions,
   containerWarnings,
   onOpenInSessions,
   onOpenRepo,
+  onOpenItem,
   onOpenDaemon,
   onOpenSettings,
 }: {
   conn: Connection;
+  /** The board's revision from the events, for the items an agent asks to close (ADR-306). */
+  boardLive: LiveFeed<BoardRevision> | undefined;
   /** Running mise tasks from the events; `undefined` for a moment after a connection change, and polled until then. */
   runningLive: LiveFeed<RunningMiseTask[]> | undefined;
   /** The events connection to the daemon dropped and has not come back (`DaemonEvents.isLost`). */
@@ -68,6 +74,8 @@ export function HomeView({
   /** Go to the Sessions view with a session or a task proposal. */
   onOpenInSessions: (selection: SessionSelection) => void;
   onOpenRepo: (id: string) => void;
+  /** Go to Plan with a board item. */
+  onOpenItem: (id: string) => void;
   onOpenDaemon: () => void;
   onOpenSettings: (category: SettingsCategory) => void;
 }) {
@@ -84,6 +92,14 @@ export function HomeView({
   const [hovered, setHovered] = useState<HomeKey | null>(null);
   const [unavailable, setUnavailable] = useState<string>();
   const closeAll = useCloseAll(conn, sessions);
+  const board = useBoard(conn, boardLive);
+  const closeRequests: CloseRequests = {
+    items: board.data?.items ?? [],
+    tasks: sessions.data?.tasks ?? [],
+    onOpen: onOpenItem,
+    answer: (item, close) => answerCloseRequest(conn, item, close),
+    onAnswered: board.reload,
+  };
 
   const daemonRunning = homeDaemonRunning(repos.error, repos.errorCode, eventsLost);
   const repoList = repos.data?.repos;
@@ -148,6 +164,7 @@ export function HomeView({
         sessions={lookup.sessions}
         proposals={sessions.data?.proposals ?? []}
         closeAll={closeAll}
+        closeRequests={closeRequests}
         unpushed={unpushedList}
         containerWarnings={containerWarnings ?? []}
         selected={current}

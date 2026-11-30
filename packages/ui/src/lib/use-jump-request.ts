@@ -7,7 +7,7 @@ import { z } from "zod";
 /**
  * A jump the Tauri shell asks for: a waiting session (ADR-26) or a task proposal (ADR-39) clicked in the tray, in a
  * system notification or in the tray panel, the global shortcut for the next waiting session (ADR-50), or a
- * `trackwall://` link to a repo, session or task (ADR-52). The shell keeps the jump and sends `JUMP_EVENT`; the UI
+ * `trackwall://` link to a repo, session, task or board item (ADR-52, ADR-306). The shell keeps the jump and sends `JUMP_EVENT`; the UI
  * takes it with `TAKE_JUMP_COMMAND` on that event and once at start, because a link that started the app arrives
  * before the page listens. The names and the shape (`Jump`) are also in `apps/desktop/src-tauri/src/jump.rs`. The
  * shell checks only the shape of a link, so the ids are checked here against the protocol schemas.

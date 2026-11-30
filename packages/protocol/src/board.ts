@@ -37,6 +37,11 @@ export type BoardColumn = z.infer<typeof BoardColumn>;
 export const TaskWorkColumn = z.enum(["ready", "in_progress", "review"]);
 export type TaskWorkColumn = z.infer<typeof TaskWorkColumn>;
 
+/** Done or dropped: the item's work is over (an archived project), and nothing is left to ask about it (ADR-306). */
+export function isClosedColumn(column: BoardColumn): boolean {
+  return column === "done" || column === "dropped";
+}
+
 /** The columns an agent may move an item between: the user decides when work starts, ends or is dropped. */
 export const AgentBoardColumn = z.enum(["ideas", "ready"]);
 export type AgentBoardColumn = z.infer<typeof AgentBoardColumn>;
@@ -61,6 +66,23 @@ export const BoardItemAuthor = z.discriminatedUnion("kind", [
 ]);
 export type BoardItemAuthor = z.infer<typeof BoardItemAuthor>;
 
+/** The agent's reason for closing an item, shown to the user beside "Close item" and "Keep open". */
+export const ITEM_CLOSE_REASON_MAX = 2000;
+export const ItemCloseReason = z.string().trim().min(1).max(ITEM_CLOSE_REASON_MAX);
+
+/**
+ * An agent asks the user to close an item (`ask_to_close_item`, ADR-306): the item stays where it is until the user
+ * answers in Trackwall, "Close item" moving it to done and "Keep open" taking the question back.
+ */
+export const CloseRequest = z.object({
+  reason: ItemCloseReason,
+  /** The task whose agent asks; `null` for any other session or an agent outside Trackwall. A plain UUID, like `BoardItemAuthor`'s. */
+  task: z.uuid().nullable(),
+  /** ISO 8601; also the version the user's answer names, so an answer to an older question is refused. */
+  at: z.string(),
+});
+export type CloseRequest = z.infer<typeof CloseRequest>;
+
 export const BoardItem = z.object({
   id: BoardItemId,
   kind: BoardItemKind,
@@ -76,6 +98,8 @@ export const BoardItem = z.object({
   /** The item's ticket or page in the issue tracker; Trackwall only links to it (ADR-133). */
   link: ExternalLink.nullable(),
   createdBy: BoardItemAuthor,
+  /** An agent's question whether to close it, until the user answers (ADR-306); a file without one has none. */
+  closeRequest: CloseRequest.nullable().default(null),
   /** ISO 8601. */
   createdAt: z.string(),
   /** ISO 8601. */
@@ -169,6 +193,15 @@ export const boardApi = {
    * not move, and an item cannot go under itself or its own descendant.
    */
   move: endpoint("move", ItemRequest.extend({ parent: BoardItemId.nullable(), before: BoardItemId.nullable() }), BoardItem),
+  /**
+   * The user's answer to an agent's close request (ADR-306): `close` moves the item to done, otherwise only the question
+   * goes. `requestedAt` is the request's `at` the user read; an answer to an older or a withdrawn one is refused.
+   */
+  answerCloseRequest: endpoint(
+    "answer-close-request",
+    ItemRequest.extend({ requestedAt: CloseRequest.shape.at, close: z.boolean() }),
+    BoardItem,
+  ),
   /** Deletes an item's file; refused while it has children, so a subtree is never lost by one click. */
   remove: endpoint("remove", ItemRequest, Done),
 };

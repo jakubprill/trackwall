@@ -14,6 +14,12 @@ test("a link to a repo, a session or a task parses to what it shows", () => {
   expect(parseTrackwallLink(`trackwall://task/${ID}/`)).toEqual({ kind: "task", id: ID });
 });
 
+test("a link to a Plan item parses to the item, so an agent's answer opens it in Plan", () => {
+  expect(trackwallLink("item", ID)).toBe(`trackwall://item/${ID}`);
+  expect(parseTrackwallLink(`trackwall://Item/${ID.toUpperCase()}`)).toEqual({ kind: "item", id: ID });
+  expect(parseTrackwallLink("trackwall://item/cache-prices")).toBeUndefined();
+});
+
 test("the scheme and the kind have no case, and a session or task id is taken in lower case", () => {
   expect(parseTrackwallLink(`TrackWall://Session/${ID.toUpperCase()}`)).toEqual({ kind: "session", id: ID });
 });

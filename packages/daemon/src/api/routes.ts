@@ -207,6 +207,7 @@ export const postRoutes: ReadonlyMap<string, PostHandler> = new Map([
   route(boardApi.create, (f, b) => f.board.create(b, { kind: "user" })),
   route(boardApi.update, (f, { item, expectedUpdatedAt, ...change }) => f.board.update(item, change, expectedUpdatedAt)),
   route(boardApi.move, (f, b) => f.board.move(b.item, b.parent, b.before)),
+  route(boardApi.answerCloseRequest, (f, b) => f.board.answerCloseRequest(b.item, b.requestedAt, b.close)),
   route(boardApi.remove, async (f, b) => {
     await f.board.remove(b.item);
     return null;

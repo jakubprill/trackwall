@@ -13,6 +13,7 @@ function item(id: string, fields: Partial<BoardItem> = {}): BoardItem {
     repos: [],
     link: null,
     createdBy: { kind: "user" },
+    closeRequest: null,
     createdAt: "2026-10-29T20:00:00.000Z",
     updatedAt: "2026-10-29T20:00:00.000Z",
     ...fields,

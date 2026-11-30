@@ -24,6 +24,7 @@ import {
 } from "@/lib/inbox-triage";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+import { CloseAskedMark } from "./CloseAskedMark.tsx";
 import { FilingChoices } from "./FilingChoices.tsx";
 import { NewItemLine } from "./NewItemLine.tsx";
 
@@ -291,7 +292,10 @@ function IdeaRow({
           aria-current={selected ? "true" : undefined}
           className="flex min-w-0 flex-1 flex-col gap-1 text-left"
         >
-          <span className="truncate">{idea.title}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate">{idea.title}</span>
+            <CloseAskedMark item={idea} />
+          </span>
           <span className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
             {author.agent ? (
               <>

@@ -95,13 +95,15 @@ export function App() {
   // A repo opened from the dashboard belongs to the navigation, not to the view: any other navigation to "Repos" starts without it;
   // the same holds for the category Settings opens on.
   // An extra window starts with the view it was opened with or showed at the last run (ADR-49), the main window with
-  // `START_VIEW`. `visit` grows with every opening of a repo, of a Settings category or of a task's impact, so that the view is mounted again with it even when it is already open.
-  const [{ view, repo, settingsCategory, impactTask, visit }, setNav] = useState<{
+  // `START_VIEW`. `visit` grows with every opening of a repo, of a Settings category, of a task's impact or of a Plan item, so that the view is mounted again with it even when it is already open.
+  const [{ view, repo, settingsCategory, impactTask, planItem, visit }, setNav] = useState<{
     view: View;
     repo?: string;
     settingsCategory?: SettingsCategory;
     /** The task whose impact the Overview opens with (ADR-147). */
     impactTask?: string;
+    /** The board item Plan opens with, from a `trackwall://item` link (ADR-306). */
+    planItem?: string;
     visit: number;
   }>(() => ({
     view: startFromLocation(window.location.search, START_PARAMS.view, VIEW_IDS) ?? START_VIEW,
@@ -109,6 +111,7 @@ export function App() {
   }));
   const setView = useCallback((next: View) => setNav((nav) => ({ view: next, visit: nav.visit })), []);
   const openRepos = useCallback((openRepo?: string) => setNav((nav) => ({ view: "repos", repo: openRepo, visit: nav.visit + 1 })), []);
+  const openPlanItem = useCallback((item: string) => setNav((nav) => ({ view: "plan", planItem: item, visit: nav.visit + 1 })), []);
   const showImpact = useCallback((task: string) => setNav((nav) => ({ view: "graph", impactTask: task, visit: nav.visit + 1 })), []);
   const openSettings = useCallback(
     (category: SettingsCategory) => setNav((nav) => ({ view: "settings", settingsCategory: category, visit: nav.visit + 1 })),
@@ -208,6 +211,7 @@ export function App() {
   const sessionLink = useSessionLink(sessions, entries, openInSessions);
   const showLinkTarget = (target: TrackwallLinkTarget) => {
     if (target.kind === "repo") openRepos(target.id);
+    else if (target.kind === "item") openPlanItem(target.id);
     else sessionLink.show(target);
   };
   // Jump from the tray, a notification or the tray panel (ADR-26, ADR-39, ADR-50), from the global shortcut (ADR-50)
@@ -321,12 +325,14 @@ export function App() {
                         <HomeView
                           conn={conn}
                           runningLive={runningLive}
+                          boardLive={boardLive}
                           eventsLost={eventsLost}
                           repoWatch={repoWatch}
                           sessions={sessions}
                           containerWarnings={containerHealth.data?.warnings}
                           onOpenInSessions={openInSessions}
                           onOpenRepo={openRepos}
+                          onOpenItem={openPlanItem}
                           onOpenDaemon={() => openSettings("diagnostics")}
                           onOpenSettings={openSettings}
                         />
@@ -379,6 +385,7 @@ export function App() {
                           boardLive={boardLive}
                           sessions={sessions.data}
                           outcomes={outcomes.byTask}
+                          openItem={planItem}
                           onOpenInSessions={openInSessions}
                         />
                       )}

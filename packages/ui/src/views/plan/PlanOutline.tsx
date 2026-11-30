@@ -21,6 +21,7 @@ import {
 } from "@/lib/plan-progress";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
+import { CloseAskedMark } from "./CloseAskedMark.tsx";
 import { NewItemLine } from "./NewItemLine.tsx";
 import { ProjectBoard } from "./ProjectBoard.tsx";
 import { RowTask } from "./RowTask.tsx";
@@ -238,7 +239,7 @@ function Row({
   /** Whether the key moved the item; only then is it taken, so Tab on the first row still moves the keyboard on. */
   onKeyMove: (press: KeyboardEvent) => boolean;
 }) {
-  const closed = item.column === "done" || item.column === "dropped";
+  const closed = isClosed(item);
   return (
     <li className="flex items-center gap-1" style={{ paddingLeft: `${depth * 1.25}rem` }}>
       <button
@@ -263,6 +264,7 @@ function Row({
         )}
       >
         <span className="min-w-0 truncate">{item.title}</span>
+        <CloseAskedMark item={item} />
         {item.createdBy.kind === "agent" && <Bot aria-label="Written by an agent" className="text-muted-foreground size-3.5 shrink-0" />}
         {hasChildren && progress.total > 0 && (
           <span className="text-muted-foreground font-mono text-xs" title={progressLabel(progress)}>

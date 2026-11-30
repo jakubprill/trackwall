@@ -40,6 +40,7 @@ const {
   getItem,
   createItem,
   updateItem,
+  askToCloseItem,
   reportResult,
   getReviewComments,
   sendMessage,
@@ -66,7 +67,7 @@ export const MCP_INSTRUCTIONS = [
     "files and code into repo cards and a graph of connections between apps, runs mise tasks and Copilot CLI sessions. " +
     `Its tools give you that knowledge. ${runMiseTask.name} and ${stopMiseTask.name} start and stop mise tasks, ` +
     `${startService.name} and ${stopService.name} start and stop services, ` +
-    `${proposeTask.name}, ${proposeChange.name}, ${proposeFolderAction.name}, ${proposeRoutine.name}, ${proposeKnowledge.name}, ${createItem.name}, ${updateItem.name}, ${reportResult.name} and ${copyToClipboard.name} record text for the user, and no tool edits repo files or configuration directly.`,
+    `${proposeTask.name}, ${proposeChange.name}, ${proposeFolderAction.name}, ${proposeRoutine.name}, ${proposeKnowledge.name}, ${createItem.name}, ${updateItem.name}, ${askToCloseItem.name}, ${reportResult.name} and ${copyToClipboard.name} record text for the user, and no tool edits repo files or configuration directly.`,
   "",
   "How to work with it:",
   `- Find repos: ${listRepos.name} (narrow it with tags such as java, bff or frontend) gives the repo ids the other tools ` +
@@ -127,7 +128,8 @@ export const MCP_INSTRUCTIONS = [
     `outside your task, write it with ${createItem.name} instead of leaving it in your answer. ${listItems.name} shows the ` +
     `business projects, the items split under them and the ideas in the inbox; ${getItem.name} reads one with its plan and ` +
     `tasks. To split an item, create the smaller ones under it (parent) or propose tasks for it with ${proposeTask.name} and ` +
-    `its item; ${updateItem.name} changes an item's text or moves it between ideas and ready. Nothing on the board starts ` +
+    `its item; ${updateItem.name} changes an item's text or moves it between ideas and ready. When an item's work is done, ` +
+    `${askToCloseItem.name} asks the user to close it, instead of telling them to; only the user closes it. Nothing on the board starts ` +
     "work: the user starts a task from an item or approves your proposal.",
   `- Save work the user repeats as a routine: when the user asks for one (e.g. update an API client and check it ` +
     `compiles), look at the repo first, then ${proposeRoutine.name} writes it; the user approves it and runs it by hand ` +
@@ -148,9 +150,10 @@ export const MCP_INSTRUCTIONS = [
     `it to call ${getReviewComments.name}, which returns the comments to address; when the session that proposed the task ` +
     `sends a message, Trackwall asks it to call ${getMessages.name}. A task's session asks that proposer a question it needs answered ` +
     `with ${askProposer.name}, which the proposer reads with ${getUpdates.name} and answers with ${sendMessage.name}.`,
-  `- Point the user at a repo, session or task in your answer with a link: ${trackwallLink("repo", "<repo id>")}, ` +
-    `${trackwallLink("session", "<session id>")} or ${trackwallLink("task", "<task id>")} (also for a task proposal) ` +
-    "opens it in Trackwall when clicked. A link only shows it, it never runs anything.",
+  `- Point the user at a repo, session, task or board item in your answer with a link: ${trackwallLink("repo", "<repo id>")}, ` +
+    `${trackwallLink("session", "<session id>")}, ${trackwallLink("task", "<task id>")} (also for a task proposal) or ` +
+    `${trackwallLink("item", "<item id>")} opens it in Trackwall when clicked. A link only shows it, it never runs anything. ` +
+    "Name every board item you mention this way, with its title as the link's text: the user cannot find an item by words alone.",
   `- When the user asks you to copy something to the clipboard, call ${copyToClipboard.name} with the exact text, never a ` +
     "shell command: your shell may have no clipboard of the user's (a container, no desktop). The user copies it with " +
     "one click in Trackwall; tell them it waits there.",

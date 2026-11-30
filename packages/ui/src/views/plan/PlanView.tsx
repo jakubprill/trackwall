@@ -1,6 +1,6 @@
 import type { BoardItem, BoardRevision, KnowledgeListEntry, SessionList, Task, TaskOutcome } from "@trackwall/protocol";
 import { RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ErrorWithRetry } from "@/components/ErrorWithRetry";
 import { Loading } from "@/components/Loading";
 import { TrustedFolderNote } from "@/components/TrustedFolderNote";
@@ -35,10 +35,13 @@ export function PlanView({
   boardLive,
   sessions,
   outcomes,
+  openItem,
   onOpenInSessions,
 }: {
   conn: Connection;
   boardLive: LiveFeed<BoardRevision> | undefined;
+  /** The item a `trackwall://item` link opens (ADR-306): selected, in its project or the inbox, once the board is read. */
+  openItem?: string;
   sessions: SessionList | undefined;
   /** Every task's outcome by task (ADR-154), for the state of an item's tasks. */
   outcomes: ReadonlyMap<string, TaskOutcome>;
@@ -46,12 +49,13 @@ export function PlanView({
 }) {
   const board = useBoard(conn, boardLive);
   const [place, setPlace] = useState<PlanPlace>({ kind: "inbox" });
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState<string | undefined>(openItem);
   const [starting, setStarting] = useState<string>();
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>("all");
   const { knowledge, entries, entry, select: selectEntry, filter, setFilter } = useKnowledge(conn, place.kind === "knowledge");
   const tasks = sessions?.tasks ?? [];
   const items = board.data?.items ?? [];
+  useOpenItem(board.data?.items, openItem, setPlace, setSelected);
   const taskIndex = useMemo(
     () => itemTaskIndex({ tasks: sessions?.tasks ?? [], sessions: sessions?.sessions ?? [], outcomes }),
     [sessions, outcomes],
@@ -177,6 +181,26 @@ export function PlanView({
   );
 }
 
+/**
+ * Once the board is read, shows the place of the item a link opened: its project, or the inbox for an idea. An item no
+ * longer on the board leaves the inbox on its newest idea.
+ */
+function useOpenItem(
+  items: readonly BoardItem[] | undefined,
+  openItem: string | undefined,
+  setPlace: (place: PlanPlace) => void,
+  setSelected: (id: string | undefined) => void,
+): void {
+  const [pending, setPending] = useState(openItem !== undefined);
+  useEffect(() => {
+    if (!pending || items === undefined) return;
+    setPending(false);
+    if (!items.some((it) => it.id === openItem)) return setSelected(undefined);
+    const place = placeOfSelected(items, { kind: "inbox" }, openItem);
+    if (place) setPlace(place);
+  }, [pending, items, openItem, setPlace, setSelected]);
+}
+
 /** The right side: the selected entry of the workspace knowledge, else the selected item, else what to do. */
 function SelectedPanel({
   conn,
@@ -222,6 +246,7 @@ function SelectedPanel({
       conn={conn}
       items={items}
       item={item}
+      tasks={tasks}
       taskIndex={taskIndex}
       onStartTask={() => onStartTask(item.id)}
       onOpenTask={onOpenTask}

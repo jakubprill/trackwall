@@ -11,6 +11,7 @@ import {
   type BoardItemKind,
   type BoardProblem,
   childrenOf,
+  isClosedColumn,
   type TaskWorkColumn,
 } from "@trackwall/protocol";
 import { writeFileAtomic } from "../../infra/atomic-write.ts";
@@ -110,6 +111,7 @@ export class Board {
         ...input,
         order: lastOrder(items, input.kind, input.parent) + 1,
         createdBy: author,
+        closeRequest: null,
         createdAt: now,
         updatedAt: now,
       };
@@ -127,7 +129,50 @@ export class Board {
       const current = found(items, id);
       if (expectedUpdatedAt !== undefined && current.updatedAt !== expectedUpdatedAt)
         throw new DomainError("item_changed", `the item changed since you read it (at ${current.updatedAt}); nothing was saved`);
-      const item: BoardItem = { ...current, ...change, updatedAt: nextUpdatedAt(current) };
+      const item: BoardItem = {
+        ...current,
+        ...change,
+        closeRequest: closeRequestAfter(current, change.column),
+        updatedAt: nextUpdatedAt(current),
+      };
+      save(dir, item);
+      return item;
+    });
+  }
+
+  /**
+   * An agent asks the user to close an item (ADR-306): the request waits on the item, replacing an earlier one, and the
+   * item stays where it is. A project, and an item already done or dropped, are refused.
+   */
+  requestClose(id: string, reason: string, task: string | null): Promise<BoardItem> {
+    return this.#write(async (items, dir) => {
+      const current = found(items, id);
+      if (current.kind === "project") throw new DomainError("bad_request", "an agent asks to close items, not projects; ask the user");
+      if (isClosedColumn(current.column)) throw new DomainError("bad_request", `item ${id} is already ${current.column}`);
+      const updatedAt = nextUpdatedAt(current);
+      const item: BoardItem = { ...current, closeRequest: { reason, task, at: updatedAt }, updatedAt };
+      save(dir, item);
+      return item;
+    });
+  }
+
+  /**
+   * The user's answer to the close request asked at `requestedAt` (ADR-306): `close` makes the item done, and either way
+   * the request goes. An answer to a request that is gone or was asked again since is refused, so the user never closes
+   * an item on a reason they did not read.
+   */
+  answerCloseRequest(id: string, requestedAt: string, close: boolean): Promise<BoardItem> {
+    return this.#write(async (items, dir) => {
+      const current = found(items, id);
+      if (current.closeRequest === null) throw new DomainError("item_changed", `no agent asks to close it any more; nothing changed`);
+      if (current.closeRequest.at !== requestedAt)
+        throw new DomainError("item_changed", "the agent asked again since you read it; read its new reason and answer again");
+      const item: BoardItem = {
+        ...current,
+        column: close ? "done" : current.column,
+        closeRequest: null,
+        updatedAt: nextUpdatedAt(current),
+      };
       save(dir, item);
       return item;
     });
@@ -168,7 +213,7 @@ export class Board {
     return this.#write(async (items, dir) => {
       const current = items.find((it) => it.id === id);
       if (current === undefined || current.kind === "project" || current.column !== "review") return null;
-      const item: BoardItem = { ...current, column: "done", updatedAt: nextUpdatedAt(current) };
+      const item: BoardItem = { ...current, column: "done", closeRequest: null, updatedAt: nextUpdatedAt(current) };
       save(dir, item);
       return item;
     });
@@ -221,6 +266,11 @@ export class Board {
     this.#turn = run.catch(() => {});
     return run;
   }
+}
+
+/** The user moving an item to done or dropped answers an agent's close request on it (ADR-306); any other change keeps it. */
+function closeRequestAfter(current: BoardItem, column: BoardColumn | undefined): BoardItem["closeRequest"] {
+  return column !== undefined && isClosedColumn(column) ? null : current.closeRequest;
 }
 
 /**

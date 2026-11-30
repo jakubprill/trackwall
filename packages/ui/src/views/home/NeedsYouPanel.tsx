@@ -1,12 +1,13 @@
-import { type HealthWarning, READY_TO_CLOSE, type Session, type TaskProposal } from "@trackwall/protocol";
+import { type BoardItem, type HealthWarning, READY_TO_CLOSE, type Session, type Task, type TaskProposal } from "@trackwall/protocol";
 import { type HomeKey, type HomeModel, repoKey, repoNeedsYou, sessionKey } from "@trackwall/scene/model";
-import { Activity, CheckCheck, HardDrive, Lightbulb } from "lucide-react";
+import { Activity, CheckCheck, HardDrive, Lightbulb, ListChecks } from "lucide-react";
 import type { ReactNode } from "react";
 import { CloseAllButton } from "@/components/CloseAllButton";
 import { Loading } from "@/components/Loading";
 import { QueueItem } from "@/components/QueueItem";
 import { SessionStateLabel } from "@/components/SessionStateLabel";
 import { StatusLabel } from "@/components/StatusLabel";
+import { type AskedItem, closeRequestAsker, itemPlace, itemsAskedToClose } from "@/lib/close-requests";
 import { HEALTH_WARNING_ROWS } from "@/lib/container-health";
 import { twoDigits } from "@/lib/format";
 import { HOME_SESSION_STATUS, homeRepoStatus } from "@/lib/home-model";
@@ -14,10 +15,12 @@ import { proposalName, taskName } from "@/lib/session-entries";
 import { PROPOSAL_STATUS, sessionTitle } from "@/lib/session-state";
 import { UNPUSHED_NOTE, type UnpushedRow } from "@/lib/unpushed-work";
 import type { CloseAll } from "@/lib/use-close-all";
+import { CloseRequestRow } from "./CloseRequestRow.tsx";
 
 /**
  * The queue on the left of the dashboard: first sessions that are waiting for you or ended with an error, then task
- * proposals (ADR-39), tasks whose agent said its work is over, which "Close all" closes at once (ADR-282), in a container what its health warns of (ADR-280) and the repos whose work is only there (ADR-162),
+ * proposals (ADR-39), tasks whose agent said its work is over, which "Close all" closes at once (ADR-282), Plan items an
+ * agent asks to close, answered in the row (ADR-306), in a container what its health warns of (ADR-280) and the repos whose work is only there (ADR-162),
  * then repos that are not clean.
  * Sessions and repos are the same objects as the labels on the scene, so the dashboard also works without WebGL.
  * Proposals are not on the scene, and the decision (with an edited prompt) is made in the Sessions view, so a click on a
@@ -30,6 +33,7 @@ export function NeedsYouPanel({
   sessions,
   proposals,
   closeAll,
+  closeRequests,
   unpushed,
   containerWarnings,
   selected,
@@ -46,6 +50,8 @@ export function NeedsYouPanel({
   proposals: readonly TaskProposal[];
   /** The tasks whose agent said its work is over, and "Close all" for them (`useCloseAll`). */
   closeAll: CloseAll;
+  /** The board and the tasks, for the items an agent asks to close, with what opens and answers one. */
+  closeRequests: CloseRequests;
   /** Empty outside a container and when everything is pushed. */
   unpushed: readonly UnpushedRow[];
   /** The container health's warnings; empty outside a container and when nothing needs the user. */
@@ -73,6 +79,7 @@ export function NeedsYouPanel({
   }
 
   const readyToClose = closeAll.ready;
+  const asked = itemsAskedToClose(closeRequests.items);
   return (
     // Every section keeps its height, and the column scrolls: a list that took only the height left over was squeezed to
     // nothing on a small screen once the sections above it filled the column. The two lists with a height of their own
@@ -135,6 +142,27 @@ export function NeedsYouPanel({
           </ul>
         </>
       )}
+      {asked.length > 0 && (
+        <>
+          <h2 className="hud-label flex items-center gap-1.5 px-4 pt-4 pb-2">
+            <ListChecks className="text-success size-3" aria-hidden />
+            Asks to close <span className="text-primary">{`// ${twoDigits(asked.length)}`}</span>
+          </h2>
+          <ul aria-label="Plan items an agent asks to close" className="max-h-72 shrink-0 overflow-y-auto px-2">
+            {asked.map((item) => (
+              <CloseRequestRow
+                key={item.id}
+                item={item}
+                place={itemPlace(closeRequests.items, item)}
+                asker={closeRequestAsker(item.closeRequest, closeRequests.tasks)}
+                onOpen={() => closeRequests.onOpen(item.id)}
+                answer={(close) => closeRequests.answer(item, close)}
+                onAnswered={closeRequests.onAnswered}
+              />
+            ))}
+          </ul>
+        </>
+      )}
       {containerWarnings.length > 0 && (
         <>
           <h2 className="hud-label flex items-center gap-1.5 px-4 pt-4 pb-2">
@@ -183,6 +211,15 @@ export function NeedsYouPanel({
       <p className="text-muted-foreground mt-auto border-t px-4 py-2 font-mono text-xs">{`${twoDigits(working)} working`}</p>
     </aside>
   );
+}
+
+/** What Home's "Asks to close" reads and does (ADR-306); the gallery gives it sample items and answers nothing. */
+export interface CloseRequests {
+  items: readonly BoardItem[];
+  tasks: readonly Task[];
+  onOpen: (item: string) => void;
+  answer: (item: AskedItem, close: boolean) => Promise<unknown>;
+  onAnswered: () => void;
 }
 
 function Row({

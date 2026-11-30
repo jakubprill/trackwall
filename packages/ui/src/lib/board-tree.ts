@@ -5,6 +5,7 @@ import {
   type BoardItem,
   childrenOf,
   compareSiblings,
+  isClosedColumn,
   TASK_PROMPT_MAX,
 } from "@trackwall/protocol";
 
@@ -29,7 +30,7 @@ export function projectsOf(items: readonly BoardItem[]): BoardItem[] {
 
 /** Done or dropped: a closed project is archived and listed apart on the left, a closed item is what "Hide done" hides. */
 export function isClosed(item: BoardItem): boolean {
-  return item.column === "done" || item.column === "dropped";
+  return isClosedColumn(item.column);
 }
 
 /** One row of a project's outline: the item and how deep it lies below the project (0: right under it). */

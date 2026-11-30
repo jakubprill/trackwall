@@ -22,9 +22,10 @@ export function itemIdOfFile(name: string): string | undefined {
   return id !== undefined && z.uuid().safeParse(id).success ? id : undefined;
 }
 
+/** Without a close request the key is left out, so the files of items nobody asked about stay as they were (ADR-306). */
 export function writeItemFile(item: BoardItem): string {
-  const { body, ...fields } = item;
-  return writeFrontmatter(fields, body);
+  const { body, closeRequest, ...fields } = item;
+  return writeFrontmatter(closeRequest === null ? fields : { ...fields, closeRequest }, body);
 }
 
 /** The item a file holds, or why it holds none; `id` is the one its name gives, which the frontmatter must repeat. */

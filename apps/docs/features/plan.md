@@ -14,6 +14,7 @@ Write ideas down before they slip away, split business projects into tasks and s
 - Your business projects split the way your team splits them, from business tasks down to technical ones, as an outline you rearrange with the keyboard.
 - "Start task" on any item: the task form opens with the item's repo and a prompt made of its title, notes and where it sits in the project, and the task stays linked to the item.
 - Agents that keep notes for you: an agent can write an idea or a smaller piece of work it found into your plan while it works, and read the plan of the item its task is for.
+- Agents that ask before an item is closed: when an agent finishes an item's work, it asks you to close it, and you answer with one click on Home or on the item.
 
 ## How it works
 
@@ -43,6 +44,8 @@ To split an item, type into the line under its notes ("Split: a new item under t
 
 The item then follows its tasks. When the agent says it is done (it reports its summary), the item moves to "In review", or, with several tasks on the item, once every one of them has reported. When you send the agent a review or press "Fix" on a failed pipeline, or the session that proposed the task sends it a message, the item goes back to "In progress". Ending the one task still at work while the others wait for review moves the item to "In review" too. Removing the last task on an item still "In progress" puts it back in "Ready", so you can start it again. Marking it "Done" or "Dropped" stays with you, and an item you closed stays where you put it. When you close the last task on an item whose agent said its work is over ("Close task" or "Close all", see [Agent tasks](/features/tasks)), the item in "In review" moves to "Done", since that click is yours. You can still set any column yourself.
 
+When an agent finishes the work of an item, it does not tell you in words to "close the issues": it asks you to close each item, with its reason ("Merged in task Cache prices; tests pass"). The item stays where it is until you answer. Its panel opens with "The agent asks to close this item", who asks, the reason and the items under it that stay open, with "Close item", which moves it to "Done", and "Keep open", which only takes the question back. A double tick marks each such item in the outline and the inbox, and Home lists them under "Asks to close" with the same two buttons. In its answer the agent names each item as a link that opens it here, in its project or in the inbox. If the agent asks again with another reason while you read, your answer is refused and the new reason shows, so you never close an item on a reason you did not read. Closing an item never closes the items under it.
+
 ## Use it
 
 1. Press Alt+N, type an idea and press Enter.
@@ -71,7 +74,7 @@ The item then follows its tasks. When the agent says it is done (it reports its 
 
 - The [workspace store](/features/local-config) can keep every board item in git, with its history, and push them to your remote: turn on "Keep Plan and knowledge in the store" in "Settings > Workspace". Changes within a minute go into one commit.
 - Each item is a Markdown file in `.trackwall/board/` of your projects folder, next to your repos, so it survives a rebuilt container and you can read it in an editor. Removing an item deletes its file, and nothing keeps a copy.
-- Nothing in "Plan" starts work by itself. Agents can write ideas and items and move them between "Idea" and "Ready", and their task's item goes to "In review" when they report, but only you create projects, move items in the outline, start tasks or mark something done, by hand or by closing its last task.
+- Nothing in "Plan" starts work by itself. Agents can write ideas and items and move them between "Idea" and "Ready", and their task's item goes to "In review" when they report, but only you create projects, move items in the outline, start tasks or mark something done, by hand, by closing its last task or by "Close item" when an agent asks.
 - An item with items under it cannot be removed; move or remove those first. "Archive project" moves a finished project under "Archived".
 - The agent tools are listed on the [MCP server](/features/mcp) page.
 - On a Mac keyboard layout where ⌥N types a character, the key types it as usual and the shortcut stays off.

@@ -13,6 +13,7 @@ const ITEM: BoardItem = {
   repos: ["orders-bff"],
   link: "https://tracker.example/browse/SHOP-412",
   createdBy: { kind: "agent", task: null },
+  closeRequest: null,
   createdAt: "2026-10-29T20:00:00.000Z",
   updatedAt: "2026-10-29T20:05:00.000Z",
 };
@@ -23,6 +24,17 @@ describe("a board item's file", () => {
     expect(text.startsWith("---\nid: 5b0c6a7e-0000-4000-8000-000000000001\n")).toBe(true);
     expect(text.endsWith("---\nGET /orders/history\n\n- paging like invoices\n")).toBe(true);
     expect(readItemFile(ITEM.id, text)).toEqual({ item: ITEM });
+  });
+
+  test("keeps an agent's close request in the frontmatter, and a file without one reads as an item nobody asked about (ADR-306)", () => {
+    const asked: BoardItem = {
+      ...ITEM,
+      closeRequest: { reason: "Merged; tests pass.", task: "6f1c0a52-5c1f-4c55-9a4e-2f1d7c3b9e10", at: "2026-11-30T10:00:00.000Z" },
+    };
+    const text = writeItemFile(asked);
+    expect(text).toContain("closeRequest:");
+    expect(readItemFile(ITEM.id, text)).toEqual({ item: asked });
+    expect(writeItemFile(ITEM)).not.toContain("closeRequest");
   });
 
   test("edited by hand on Windows, with CRLF line ends and nothing after the frontmatter, it still reads", () => {

@@ -1,4 +1,4 @@
-import { BoardColumn, type BoardItem, type BoardItemChange, boardApi, childrenOf, workspaceApi } from "@trackwall/protocol";
+import { BoardColumn, type BoardItem, type BoardItemChange, boardApi, childrenOf, type Task, workspaceApi } from "@trackwall/protocol";
 import { Trash2, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { post } from "@/lib/api";
 import { COLUMN_LABELS, ideaFields, isClosed, projectOf, projectsOf } from "@/lib/board-tree";
+import { askedItem } from "@/lib/close-requests";
 import type { Connection } from "@/lib/connection";
 import { filingChoices, isOpenIdea } from "@/lib/inbox-triage";
 import { type ItemTaskIndex, itemTasks, progressBelow, progressLabel, tasksBelow } from "@/lib/plan-progress";
 import { useAction } from "@/lib/use-action";
 import { useRemote } from "@/lib/use-remote";
 import { cn } from "@/lib/utils";
+import { CloseRequestNotice } from "./CloseRequestNotice.tsx";
 import { FilingChoices } from "./FilingChoices.tsx";
 import { ItemTasks } from "./ItemTasks.tsx";
 import { ItemText } from "./ItemText.tsx";
@@ -19,12 +21,14 @@ import { ItemText } from "./ItemText.tsx";
 /**
  * The selected item of Plan: its text to read and edit (ADR-215), its column and repos, where it is filed, the items it
  * is split into with a line to split it further, and the tasks started on it with their state and "Start task", which
- * opens the task form with the item's repo and prompt (ADR-133). Who wrote it shows, since an agent may have written it.
+ * opens the task form with the item's repo and prompt (ADR-133). Who wrote it shows, since an agent may have written it,
+ * and an agent's question whether to close it comes first (ADR-306).
  */
 export function ItemPanel({
   conn,
   items,
   item,
+  tasks,
   taskIndex,
   onStartTask,
   onOpenTask,
@@ -35,6 +39,8 @@ export function ItemPanel({
   conn: Connection;
   items: readonly BoardItem[];
   item: BoardItem;
+  /** Every task, for the one whose agent asks to close the item. */
+  tasks: readonly Task[];
   /** The tasks of each item with their state. */
   taskIndex: ItemTaskIndex;
   onStartTask: () => void;
@@ -46,6 +52,7 @@ export function ItemPanel({
 }) {
   const isProject = item.kind === "project";
   const isIdea = isOpenIdea(item);
+  const asked = askedItem(item);
   const update = useAction((change: BoardItemChange) => post(conn, boardApi.update, { item: item.id, ...change }), onChanged);
   const move = useAction(
     (parent: string | null) => post(conn, boardApi.move, { item: item.id, parent, before: null }),
@@ -61,6 +68,7 @@ export function ItemPanel({
         {isProject ? "Project" : item.parent === null ? "Idea" : "Item"}
         {item.createdBy.kind === "agent" && <span className="text-muted-foreground normal-case"> · written by an agent</span>}
       </p>
+      {asked && <CloseRequestNotice conn={conn} items={items} item={asked} tasks={tasks} onAnswered={onChanged} />}
       <ItemText conn={conn} items={items} item={item} onChanged={onChanged} />
       <label className="flex items-center gap-2 text-sm">
         <span className="text-muted-foreground w-16">Column</span>
