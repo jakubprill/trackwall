@@ -145,6 +145,8 @@ describe("listed sessions", () => {
         hasConversation: true,
         model: null,
         javaNavigation: false,
+        approvals: "ask",
+        checkpoint: null,
       },
     ]);
     list.close();
