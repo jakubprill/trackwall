@@ -78,7 +78,7 @@ import type { AgentSession } from "./agent-session.ts";
 import { AutoReviews } from "./auto-reviews.ts";
 import { yesOption } from "./copilot-always-allow.ts";
 import type { CopilotHookOutput } from "./copilot-hook-output.ts";
-import { CopilotHookEvent } from "./copilot-hook-record.ts";
+import { CopilotHookEvent, SubmittedPrompt } from "./copilot-hook-record.ts";
 import type { LspServer } from "./copilot-plugin.ts";
 import { daemonSandboxHost, type SandboxHost, sandboxState, taskSandbox } from "./copilot-sandbox.ts";
 import { type ConversationUse, readConversationUse } from "./copilot-usage-log.ts";
@@ -600,7 +600,19 @@ export class Agents {
     const hook = CopilotHookEvent.safeParse(event);
     if (!hook.success) throw new DomainError("not_found", `no hook ${event}`);
     const record = appendHookRecord(sessionHooksFile(this.#deps.home, id), hook.data, payload);
-    return this.#sessions.find(id)?.hookOutput(record) ?? {};
+    const session = this.#sessions.find(id);
+    if (hook.data === "userPromptSubmitted" && session?.task) this.#takeFirstMessage(session.task, payload);
+    return session?.hookOutput(record) ?? {};
+  }
+
+  /**
+   * An empty task's first message (ADR-307) from the payload of its session's `userPromptSubmitted`, which the hook
+   * record leaves out (it may hold a secret): Copilot CLI sends it with every prompt, in both views. Only the first one
+   * of an empty task counts; the task keeps any prompt it has.
+   */
+  #takeFirstMessage(task: string, payload: string): void {
+    const submitted = SubmittedPrompt.safeParse(payload);
+    if (submitted.success) this.#tasks.takeFirstMessage(task, submitted.data.prompt);
   }
 
   /** A task proposal from session `caller` (`null`: an agent outside Trackwall) in a repo from the projects folder (ADR-39). */
@@ -1508,8 +1520,8 @@ export class Agents {
   async #launchTask({ repo, cwd, task, args, ...start }: TaskLaunch): Promise<string | undefined> {
     const place = { repo, supervisor: false, cwd, task };
     if (start.view === "terminal") {
-      const { promptOnStart, lspServers, conversation } = start;
-      await this.#launch({ ...place, args, promptOnStart, hasConversation: true, conversation, lspServers });
+      const { promptOnStart, hasConversation, lspServers, conversation } = start;
+      await this.#launch({ ...place, args, promptOnStart, hasConversation, conversation, lspServers });
       return undefined;
     }
     const started = await this.#launcher.conversation({

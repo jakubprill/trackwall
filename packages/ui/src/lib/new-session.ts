@@ -10,12 +10,13 @@ import { isLive } from "./session-state.ts";
 
 /**
  * What the New session form starts (ADR-100): a task in its own worktree (ADR-31), a repo session in a repo's own
- * working copy, or a free session in the projects folder; the last two with the prompt as their first message when
- * there is one. A task needs a prompt, so without one there is nothing to start.
+ * working copy, or a free session in the projects folder; all three with the prompt as their first message when there
+ * is one. A task without one is empty (ADR-307): the user writes its prompt in its session. A change needs a prompt.
  */
 
 export type NewSessionStart =
-  | { kind: "task"; repo: string; prompt: string }
+  /** `prompt` is `null` for an empty task (ADR-307). */
+  | { kind: "task"; repo: string; prompt: string | null }
   | { kind: "change"; title: string; prompt: string; parts: ChangePart[] }
   | { kind: "needs-title" }
   | { kind: "session"; repo: string | null; prompt: string | undefined }
@@ -25,7 +26,7 @@ export type NewSessionStart =
 /** `repo` is `null` for the projects folder; `worktree` is the form's choice, which the projects folder does not have. */
 export function newSessionStart(repo: string | null, worktree: boolean, prompt: string): NewSessionStart {
   const text = prompt.trim();
-  if (repo !== null && worktree) return text === "" ? { kind: "needs-prompt" } : { kind: "task", repo, prompt: text };
+  if (repo !== null && worktree) return { kind: "task", repo, prompt: text === "" ? null : text };
   return { kind: "session", repo, prompt: text === "" ? undefined : text };
 }
 
@@ -86,10 +87,26 @@ export function changeStart(start: NewSessionStart, added: readonly ChangePartDr
   if (start.kind !== "task") return start;
   const parts = changePartsOfForm(start.repo, added);
   if (parts.length === 1) return start;
+  // Each part's session starts with the change's prompt and its part's note.
+  if (start.prompt === null) return { kind: "needs-prompt" };
   const text = title.trim();
   return text === ""
     ? { kind: "needs-title" }
     : { kind: "change", title: text, prompt: start.prompt, parts: parts.slice(0, CHANGE_PARTS_MAX) };
+}
+
+/**
+ * What the form starts once its options are known: an empty task (ADR-307) with Plan first or a stack trace needs a
+ * prompt, since the plan is of the prompt and the trace goes into it.
+ */
+export function startWithOptions(start: NewSessionStart, options: { planFirst: boolean; stackTrace: boolean }): NewSessionStart {
+  const needsPrompt = options.planFirst || options.stackTrace;
+  return start.kind === "task" && start.prompt === null && needsPrompt ? { kind: "needs-prompt" } : start;
+}
+
+/** Whether the form opens an empty task (ADR-307), which the start button and the note under the options say. */
+export function opensEmptyTask(start: NewSessionStart): boolean {
+  return start.kind === "task" && start.prompt === null;
 }
 
 /** The form's options that every part of a change starts with. */
@@ -132,7 +149,7 @@ export function formChangeStart(
   title: string,
 ): { start: NewSessionStart; firstPart: string | null } {
   const start = formStart(form, repo, worktree, prompt);
-  const firstPart = start.kind === "task" || start.kind === "needs-prompt" ? repo : null;
+  const firstPart = start.kind === "task" ? repo : null;
   return { start: changeStart(start, firstPart === null ? [] : added, title), firstPart };
 }
 

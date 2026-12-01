@@ -1,10 +1,18 @@
-import { agentsApi, type RunningMiseTask, type Task, type TaskMessage, type TaskMiseConfig, type TaskOutcome } from "@trackwall/protocol";
+import {
+  agentsApi,
+  type RunningMiseTask,
+  type Task,
+  type TaskMessage,
+  type TaskMiseConfig,
+  type TaskOutcome,
+  taskName,
+} from "@trackwall/protocol";
 import { useCallback } from "react";
 import { post } from "./api.ts";
 import { changePartsOf } from "./change-merge-requests.ts";
 import type { Connection } from "./connection.ts";
 import type { LiveFeed } from "./daemon-events.ts";
-import { taskName } from "./session-entries.ts";
+
 import { type TaskNoticeInput, taskNotices } from "./task-notices.ts";
 import { type Remote, useRemote } from "./use-remote.ts";
 import { useRunningMiseTasks } from "./use-running-mise-tasks.ts";

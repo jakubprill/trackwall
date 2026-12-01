@@ -1,5 +1,5 @@
-import { sessionTitle } from "@trackwall/protocol";
-import { entryId, entrySelection, proposalsName, type SessionEntry, type SessionSelection, taskName } from "./session-entries.ts";
+import { sessionTitle, taskName } from "@trackwall/protocol";
+import { entryId, entrySelection, proposalsName, type SessionEntry, type SessionSelection } from "./session-entries.ts";
 import { SUPERVISOR_SHORTCUT, sessionShortcutLabel } from "./session-shortcut.ts";
 import { SETTINGS_CATEGORIES, type SettingsCategory } from "./settings-categories.ts";
 import { THEME_CHOICE_LABELS, THEME_CHOICES, type ThemeChoice } from "./theme.ts";

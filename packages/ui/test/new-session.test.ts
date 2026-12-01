@@ -11,8 +11,10 @@ import {
   newSessionForm,
   newSessionStart,
   offersStackTrace,
+  opensEmptyTask,
   sessionsInSameFolder,
   stackTraceToSend,
+  startWithOptions,
 } from "../src/lib/new-session.ts";
 
 function session(id: string, over: Partial<Session>): Session {
@@ -43,9 +45,20 @@ function session(id: string, over: Partial<Session>): Session {
 }
 
 describe("what the New session form starts (ADR-100)", () => {
-  test("a repo with its own worktree is a task with the trimmed prompt, and without a prompt nothing starts", () => {
+  test("a repo with its own worktree is a task with the trimmed prompt, and without a prompt an empty task (ADR-307)", () => {
     expect(newSessionStart("shop", true, "  Add a test \n")).toEqual({ kind: "task", repo: "shop", prompt: "Add a test" });
-    expect(newSessionStart("shop", true, "   ")).toEqual({ kind: "needs-prompt" });
+    expect(newSessionStart("shop", true, "   ")).toEqual({ kind: "task", repo: "shop", prompt: null });
+    expect(opensEmptyTask(newSessionStart("shop", true, "   "))).toBe(true);
+    expect(opensEmptyTask(newSessionStart("shop", true, "Add a test"))).toBe(false);
+  });
+
+  test("an empty task with Plan first or a stack trace needs a prompt, since the plan is of the prompt and the trace goes into it", () => {
+    const empty = newSessionStart("shop", true, "");
+    expect(startWithOptions(empty, { planFirst: false, stackTrace: false })).toEqual({ kind: "task", repo: "shop", prompt: null });
+    expect(startWithOptions(empty, { planFirst: true, stackTrace: false })).toEqual({ kind: "needs-prompt" });
+    expect(startWithOptions(empty, { planFirst: false, stackTrace: true })).toEqual({ kind: "needs-prompt" });
+    const typed = newSessionStart("shop", true, "Fix the order total");
+    expect(startWithOptions(typed, { planFirst: true, stackTrace: true })).toEqual(typed);
   });
 
   test("a repo without its own worktree is a session in its working copy, with the prompt as its first message when there is one", () => {
@@ -122,7 +135,7 @@ describe("what the form started from a board item starts (ADR-133)", () => {
       repo: "shop",
       prompt: "Add the history endpoint",
     });
-    expect(formStart(form, "shop", false, "")).toEqual({ kind: "needs-prompt" });
+    expect(formStart(form, "shop", false, "")).toEqual({ kind: "task", repo: "shop", prompt: null });
   });
 
   test("is nothing in the projects folder, where only a session could run", () => {

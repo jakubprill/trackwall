@@ -6,6 +6,7 @@ import {
   type agentsApi,
   DEFAULT_TASK_BRANCH_PREFIX,
   type Diagnostics,
+  EMPTY_TASK_PROMPT,
   KnowledgeName,
   MAX_DROP_BYTES,
   type MiseTarget,
@@ -206,6 +207,7 @@ export interface Facade {
    * A task the user typed (`agents.createTask`), and with a pasted stack trace (ADR-222) its prompt gets the trace with
    * the secrets of the repo's environment masked (`mise` and `logs`, as a log is), the frames found among the repo's
    * tracked files from `vcs` in the repo root from `workspace`, and the rule to reproduce the error in a test first.
+   * Without a prompt an empty task (ADR-307).
    */
   createTask: (request: CreateTaskRequest) => Promise<Task>;
   /**
@@ -795,8 +797,11 @@ export function createFacade(o: FacadeOptions): Facade {
       const { repo, prompt, title, model, approvals } = await routines.approved(name, digest);
       return agents.createTask(repo, prompt, { title, model, approvals, view });
     },
-    createTask: async ({ repo, prompt, stackTrace, handoffFrom, ...options }) => {
+    createTask: async ({ repo, prompt: typed, stackTrace, handoffFrom, ...options }) => {
+      // Without a prompt the task is empty and its first message in its session names it (ADR-307).
+      const prompt = typed ?? EMPTY_TASK_PROMPT;
       if (stackTrace === null) return agents.createTask(repo, prompt, options, handoffFrom);
+      if (typed === null) throw new DomainError("bad_request", "a stack trace needs a prompt");
       const dir = await workspace.repoPath(repo);
       const [tracked, run] = await Promise.all([
         vcs.trackedFiles(dir, STACK_TRACE_SOURCE_GLOBS, STACK_TRACE_LIST_MAX_BYTES),

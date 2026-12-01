@@ -1,6 +1,7 @@
+import { taskName } from "@trackwall/protocol";
 import { GitMerge, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { taskName } from "@/lib/session-entries";
+
 import { sharedFilesFootnote, sharedFilesHeadline } from "@/lib/shared-files";
 import type { TaskDetails } from "@/lib/use-task-details";
 

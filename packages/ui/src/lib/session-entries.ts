@@ -370,11 +370,6 @@ export function nextWaitingShortcut(
   return { open, taken: open !== undefined || inSessionsView };
 }
 
-/** A task's name in the list and in the panel: the title from the proposal; a task from the form has no title, so its prompt. */
-export function taskName(task: Task): string {
-  return task.title ?? task.prompt;
-}
-
 /** The selection that points at this entry; a group of proposals by its proposer. */
 export function entrySelection(entry: SessionEntry): SessionSelection {
   if (entry.kind === "proposals") return { kind: "proposals", proposer: entry.proposer };

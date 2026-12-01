@@ -1,6 +1,6 @@
 import type { Task } from "@trackwall/protocol";
+import { taskName } from "@trackwall/protocol";
 import { GitBranch } from "lucide-react";
-import { taskName } from "@/lib/session-entries";
 
 /** The task title (from a proposal) or prompt on one line, with a branch icon so that a task stands apart from a session in a repo root. */
 export function TaskLine({ task }: { task: Task }) {

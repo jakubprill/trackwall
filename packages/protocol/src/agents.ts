@@ -614,6 +614,7 @@ export type TaskPause = z.infer<typeof TaskPause>;
 export const Task = z.object({
   id: TaskId,
   repo: RepoId,
+  /** What the agent was asked to do; `EMPTY_TASK_PROMPT` for an empty task until the user's first message (ADR-307). */
   prompt: z.string(),
   /** The task branch, `<task branch prefix><prompt slug>-<6 characters of the id>`, the prefix `trackwall/` by default (ADR-239). */
   branch: z.string(),
@@ -670,6 +671,28 @@ export const Task = z.object({
   paused: TaskPause.nullable(),
 });
 export type Task = z.infer<typeof Task>;
+
+/**
+ * The prompt of an empty task (ADR-307): one the user opened without a prompt to write it in its session. Its first
+ * message there becomes its prompt.
+ */
+export const EMPTY_TASK_PROMPT = "";
+
+/** Whether the task is empty (ADR-307): opened without a prompt and still waiting for the user's first message. */
+export function isEmptyTask(task: Pick<Task, "prompt">): boolean {
+  return task.prompt === EMPTY_TASK_PROMPT;
+}
+
+/** How an empty task is named until its first message names it (ADR-307). */
+export const EMPTY_TASK_NAME = "New task: waiting for your first message";
+
+/**
+ * A task's name in the UI and for the supervisor: the title from the proposal or routine; a task from the form has no
+ * title, so its prompt, and an empty task `EMPTY_TASK_NAME`.
+ */
+export function taskName(task: Pick<Task, "title" | "prompt">): string {
+  return task.title ?? (isEmptyTask(task) ? EMPTY_TASK_NAME : task.prompt);
+}
 
 /** What a pause stopped (ADR-253), in words the UI shows: "the session", "the service on port 4103", "mise task test". */
 export const PausedTask = z.object({ task: Task, stopped: z.array(z.string()) });
@@ -1187,14 +1210,16 @@ export const agentsApi = {
    * With `handoffFrom`, another task hands it its work (ADR-147). With `stackTrace` the prompt gets the trace, its frames
    * found among the repo's tracked files and the rule to reproduce the error in a test first (ADR-222). With `planFirst`
    * its agent starts in Copilot CLI's Plan mode and writes a plan, which the user approves with `approvePlan` before it
-   * changes anything (ADR-229); it needs the conversation view (`bad_request` in a terminal).
+   * changes anything (ADR-229); it needs the conversation view (`bad_request` in a terminal). With `prompt` `null` the
+   * task is empty (ADR-307): its session starts without a message and the user's first one becomes its prompt; a stack
+   * trace and Plan first need a prompt (`bad_request`).
    */
   createTask: endpoint(
     "create-task",
     z
       .object({
         repo: RepoId,
-        prompt: TaskPrompt,
+        prompt: TaskPrompt.nullable(),
         approvals: TaskApprovals,
         model: TaskModel.nullable().default(null),
         javaNavigation: z.boolean().default(false),

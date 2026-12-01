@@ -33,9 +33,11 @@ import {
   type NewSessionStart,
   newSessionForm,
   offersStackTrace,
+  opensEmptyTask,
   sessionsInSameFolder,
   stackTraceToSend,
   startsChange,
+  startWithOptions,
   tasksStarting,
 } from "@/lib/new-session";
 import { tagsByRepo } from "@/lib/repo-tags";
@@ -106,18 +108,21 @@ export function NewSession({
   const choose = (next: Partial<StartChoice>) => setEdited(new Map(edited).set(chosen, { ...choice, ...next }));
   const model = typedModel(choice.model);
   const change = useChangeForm(conn, onStarted, () => setPrompt(""));
-  const { start, firstPart } = formChangeStart(form, repo, choice.worktree, prompt, change.parts, change.title);
+  const { start: typed, firstPart } = formChangeStart(form, repo, choice.worktree, prompt, change.parts, change.title);
   const offers = useStartOffers(conn, repo);
   const serverCheck = useServerCheck(conn, {});
   const taskRepos = formTaskRepos(firstPart, change.parts);
   const providerModels = useProviderModels(conn).models;
-  const java = javaNavigationInChange(javaNavigationInView(offers.java, choice.view), startsChange(start));
+  const java = javaNavigationInChange(javaNavigationInView(offers.java, choice.view), startsChange(typed));
   const javaNavigation = java.kind === "ready" && choice.javaNavigation;
   const { item } = form;
-  const planOffer = planFirstOffer(start, choice.view);
+  const planOffer = planFirstOffer(typed, choice.view);
+  const trace = stackTraceToSend(stackTrace, stackTraceOpen);
+  const sendsPlanFirst = planFirstToSend(planOffer, planFirst);
+  const start = startWithOptions(typed, { planFirst: sendsPlanFirst, stackTrace: trace !== null });
   const second = useSecondAttempt(conn, model, onStarted, () => setPrompt(""));
   const createTask = useAction(
-    (repo: string, prompt: string) =>
+    (repo: string, prompt: string | null) =>
       second.start(() =>
         post(conn, agentsApi.createTask, {
           repo,
@@ -127,8 +132,8 @@ export function NewSession({
           javaNavigation,
           item,
           view: choice.view,
-          stackTrace: stackTraceToSend(stackTrace, stackTraceOpen),
-          planFirst: planFirstToSend(planOffer, planFirst),
+          stackTrace: trace,
+          planFirst: sendsPlanFirst,
         }),
       ),
     second.started,
@@ -166,11 +171,7 @@ export function NewSession({
           <Textarea
             ref={template.promptBox}
             aria-label="Prompt for the agent"
-            placeholder={
-              start.kind === "session"
-                ? "Optional: the first message for the agent, or leave it empty and type in its terminal"
-                : "What the agent should do, e.g. “Add email validation to the sign-up form, with a test”"
-            }
+            placeholder={promptPlaceholder(typed)}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             maxLength={TASK_PROMPT_MAX}
@@ -187,13 +188,13 @@ export function NewSession({
             javaNavigation={javaNavigationPill(java, choice.javaNavigation, (on) => choose({ javaNavigation: on }))}
             view={{ value: choice.view, onChange: (view: SessionView) => choose({ view }) }}
             planFirst={planFirstPill(planOffer, planFirst, setPlanFirst)}
-            secondAttempt={secondAttemptPill(start, second, providerModels)}
+            secondAttempt={secondAttemptPill(typed, second, providerModels)}
             sandbox={sandboxNote(offers.sandbox, approvals)}
             disabled={pending}
           />
           {/* Under the options, so that turning Own worktree on or off never moves the pill under the mouse. */}
           <StackTraceField
-            shown={offersStackTrace(start)}
+            shown={offersStackTrace(typed)}
             value={stackTrace}
             open={stackTraceOpen}
             disabled={pending}
@@ -272,7 +273,8 @@ function useSecondAttempt(
 
 /** The second attempt's pill, only for a task on its own: a change's parts start together on one branch name (ADR-171). */
 function secondAttemptPill(start: NewSessionStart, second: ReturnType<typeof useSecondAttempt>, suggestions: readonly ProviderModel[]) {
-  return start.kind === "task" ? { value: second.value, onChange: second.setValue, suggestions } : undefined;
+  // An empty task (ADR-307) has no prompt yet that a second attempt could start from.
+  return start.kind === "task" && start.prompt !== null ? { value: second.value, onChange: second.setValue, suggestions } : undefined;
 }
 
 /** The Plan first pill where the form offers it (ADR-229). */
@@ -332,9 +334,17 @@ function javaNavigationPill(offer: JavaNavigationOffer, value: boolean, onChange
   return { value, onChange, unavailable: offer.kind === "unavailable" ? offer.reason : null };
 }
 
-/** A line under the options: what a session gives up, or why a task for an item cannot start yet. */
+/** A line under the options: what a session gives up, what an empty task is, or why a task cannot start yet. */
 function StartNote({ start, repo, sessions }: { start: NewSessionStart; repo: string | null; sessions: readonly Session[] }) {
   if (start.kind === "session") return <WithoutWorktree repo={repo} sessions={sessions} />;
+  if (opensEmptyTask(start))
+    return (
+      <p className="text-muted-foreground text-xs">
+        The task opens with its worktree and waits for you: your first message in its session becomes its prompt.
+      </p>
+    );
+  if (start.kind === "needs-prompt")
+    return <p className="text-muted-foreground text-xs">A change, Plan first and a stack trace need a prompt.</p>;
   if (start.kind === "needs-title")
     return <p className="text-muted-foreground text-xs">A change needs a title: it names the branch in every repo.</p>;
   if (start.kind === "needs-repo")
@@ -395,7 +405,10 @@ function useChangeForm(conn: Connection, onStarted: (selection: SessionSelection
   return { parts, setParts, title, setTitle, partly, create };
 }
 
-/** "Start session" for a session, "Create task" for a task, which needs a prompt; both need a model id when a model is typed. */
+/**
+ * "Start session" for a session, "Create task" for a task, "Open empty task" for one without a prompt (ADR-307); both
+ * need a model id when a model is typed.
+ */
 function StartButton({
   start,
   disabled,
@@ -416,7 +429,19 @@ function StartButton({
       onClick={onClick}
       disabled={disabled || invalidModel || start.kind === "needs-prompt" || start.kind === "needs-repo" || start.kind === "needs-title"}
     >
-      <GitBranch /> {start.kind === "change" ? `Create change in ${start.parts.length} repos` : "Create task"}
+      <GitBranch /> {startLabel(start)}
     </Button>
   );
+}
+
+function startLabel(start: NewSessionStart): string {
+  if (start.kind === "change") return `Create change in ${start.parts.length} repos`;
+  return opensEmptyTask(start) ? "Open empty task" : "Create task";
+}
+
+/** A session and a task may start without a prompt (ADR-307); a change needs one. */
+function promptPlaceholder(start: NewSessionStart): string {
+  if (start.kind === "session") return "Optional: the first message for the agent, or leave it empty and type in its terminal";
+  if (start.kind === "task") return "What the agent should do, or leave it empty and write it in the task's session";
+  return "What the agent should do, e.g. “Add email validation to the sign-up form, with a test”";
 }
