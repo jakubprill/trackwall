@@ -15,6 +15,7 @@ const MAIN = {
   javaNavigation: true,
   approvals: "ask" as const,
   checkpoint: null,
+  runSettings: null,
 };
 const SUPERVISOR = {
   session: "0b6c9e1a-7d2f-4c3b-8e5a-9f1d2c3b4a5e",
@@ -27,6 +28,7 @@ const SUPERVISOR = {
   javaNavigation: false,
   approvals: "ask" as const,
   checkpoint: null,
+  runSettings: null,
 };
 
 function newPath(): string {
@@ -157,7 +159,7 @@ describe("how a start goes on with a session's conversation", () => {
 
   test("a file of a Trackwall before repo sessions without approvals resumes its sessions asking for them (ADR-308)", () => {
     const path = newPath();
-    const { approvals: _, checkpoint: __, ...older } = MAIN;
+    const { approvals: _, checkpoint: __, runSettings: ___, ...older } = MAIN;
     writeFileSync(path, JSON.stringify({ sessions: [older] }));
 
     expect(new ResumableSessions(path, () => {}).read()).toEqual([MAIN]);

@@ -551,8 +551,8 @@ export class Agents {
     const id = randomUUID();
     const cwd = repo === null ? await this.#deps.repos.projectsDir() : await this.#deps.repos.repoPath(repo);
     const place = { repo, supervisor: false, cwd, task: null };
-    const checkpoint = await this.#repoSessionGuards.firstStart(repo, id, approvals);
-    const start = { model, javaNavigation, approvals, checkpoint };
+    const guards = await this.#repoSessionGuards.firstStart(repo, id, approvals);
+    const start = { model, javaNavigation, approvals, ...guards };
     return this.#launchNew(id, prompt, view, place, start).catch((err: unknown) => {
       this.#repoSessionGuards.forget(repo, id, start);
       throw err;
@@ -582,6 +582,7 @@ export class Agents {
   async #launchWithOptions(spec: SessionLaunch, place: SessionPlace, start: SessionStartOptions): Promise<Session> {
     // Before the session's own arguments, as a task's (ADR-98).
     const args = [...modelArgs(start.model), ...(await this.#repoSessionGuards.args(start))];
+    await this.#repoSessionGuards.listed(place.repo, spec.id, start);
     // Only a hand-edited `resumable-sessions.json` gets here with Java navigation in the conversation view.
     if (spec.view === "conversation" && start.javaNavigation)
       this.#deps.log(`session ${spec.id} starts without Java navigation: it needs a terminal`);
@@ -1837,8 +1838,8 @@ export class Agents {
       return started;
     }
     const cwd = repo === null ? await this.#deps.repos.projectsDir() : await this.#deps.repos.repoPath(repo);
-    const { javaNavigation, approvals, checkpoint } = left;
-    const options = { model: model === undefined ? left.model : model, javaNavigation, approvals, checkpoint };
+    const { javaNavigation, approvals, checkpoint, runSettings } = left;
+    const options = { model: model === undefined ? left.model : model, javaNavigation, approvals, checkpoint, runSettings };
     const started = await this.#launchWithOptions(spec, { repo, supervisor: false, cwd, task: null }, options);
     this.#askToReadLeft(left.session);
     return started;

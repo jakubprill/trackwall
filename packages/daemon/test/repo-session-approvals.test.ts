@@ -181,6 +181,26 @@ describe.skipIf(process.versions.bun === undefined)("a repo session without appr
     SLOW_TEST_TIMEOUT_MS,
   );
 
+  test(
+    "in the sandbox, its repo's run settings guard git there: a hook written into .git after the start refuses git, a restore included",
+    async () => {
+      const path = `${sandboxProgramsFolder()}${delimiter}${process.env.PATH ?? ""}`;
+      daemon = await startSessionApi(TOKEN, { ...ONE_REPO, sandboxTasks: "auto", copilot: fakeCopilotWithPath(path) });
+      const { agents } = daemon.facade;
+      const repo = join(daemon.projects, "shop");
+      const started = await daemon.post(agentsApi.start, { repo: "shop", approvals: "auto" });
+      await agents.stop(started.id);
+      // What a sandboxed agent could write where Copilot CLI's sandbox grants the repo's git directory (§8).
+      writeFileSync(join(repo, ".git", "config"), `${readFileSync(join(repo, ".git", "config"), "utf8")}[core]\n\tfsmonitor = touch /tmp/ran\n`);
+
+      await expect(agents.restoreCheckpoint(started.id)).rejects.toThrow(
+        `git in ${repo} is refused: the repo's git settings that make git run a program changed`,
+      );
+      expect(checkpointRefs(repo)).not.toContain("before-restore-");
+    },
+    SLOW_TEST_TIMEOUT_MS,
+  );
+
   test.if(process.platform === "linux")(
     "where the sandbox should run but cannot, it is refused before a checkpoint is taken",
     async () => {

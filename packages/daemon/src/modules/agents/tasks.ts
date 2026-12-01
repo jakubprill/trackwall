@@ -128,7 +128,10 @@ export interface TasksVcs extends HandoffGit, EndedTaskGit {
   /** The run settings the user accepts, reviewed as `digest`; throws with the reason when they may not. */
   acceptRunSettings(dir: string, guards: readonly RunSettingsGuard[], digest: string): Promise<RunSettingsGuard | null>;
   /** From now on git in a repo with one of these worktrees runs only while its run settings match one of their digests. */
-  useRunSettingsBaselines(baselines: readonly ({ worktree: string; repoDir: string; branch: string } & RunSettingsGuard)[]): void;
+  useRunSettingsBaselines(
+    source: "tasks",
+    baselines: readonly ({ worktree: string; repoDir: string; branch: string } & RunSettingsGuard)[],
+  ): void;
 }
 
 /** A repo's run settings as a sandboxed task keeps them: the digest, and each place's hash, which a refusal names. */
@@ -1616,6 +1619,7 @@ export class AgentTasks {
   /** The digests of the listed sandboxed tasks guard git in their repos (ADR-181 addendum). */
   #guardRunSettings(): void {
     this.#deps.vcs.useRunSettingsBaselines(
+      "tasks",
       this.#tasks.flatMap((t) =>
         t.runSettings === null
           ? []

@@ -147,6 +147,7 @@ describe("listed sessions", () => {
         javaNavigation: false,
         approvals: "ask",
         checkpoint: null,
+        runSettings: null,
       },
     ]);
     list.close();

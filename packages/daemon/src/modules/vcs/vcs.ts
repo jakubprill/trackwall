@@ -83,6 +83,7 @@ import {
   acceptanceRefusal,
   assertRunSettings,
   type RunSettingsBaseline,
+  type RunSettingsSource,
   readRunSettings,
   useRunSettingsBaselines,
 } from "./run-settings.ts";
@@ -442,8 +443,8 @@ export class Vcs {
   }
 
   /** Process-wide, like the git program: `git()` checks them before every call (`run-settings.ts`). */
-  useRunSettingsBaselines(baselines: readonly RunSettingsBaseline[]): void {
-    useRunSettingsBaselines(baselines);
+  useRunSettingsBaselines(source: RunSettingsSource, baselines: readonly RunSettingsBaseline[]): void {
+    useRunSettingsBaselines(source, baselines);
   }
 
   async discardFingerprint(dir: string, base: string): Promise<string | null> {

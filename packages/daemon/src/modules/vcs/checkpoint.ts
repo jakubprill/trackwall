@@ -18,8 +18,18 @@ const CHECKPOINT_REFS = "refs/trackwall/checkpoints";
 /** `git add -A` of a large working copy on Windows with a scanning antivirus can take a dozen seconds. */
 const CHECKPOINT_TIMEOUT_MS = 60_000;
 
-/** Trackwall makes the commit, not the user, and a machine without `user.name` must not stop it. */
-const CONFIG = [NO_HOOKS, "user.name=Trackwall", "user.email=trackwall@localhost", "commit.gpgSign=false", "gc.auto=0"];
+/**
+ * Trackwall makes the commit, not the user, and a machine without `user.name` must not stop it. A replace ref the agent
+ * writes must not swap the checkpoint's content for another commit's on a restore.
+ */
+const CONFIG = [
+  NO_HOOKS,
+  "user.name=Trackwall",
+  "user.email=trackwall@localhost",
+  "commit.gpgSign=false",
+  "gc.auto=0",
+  "core.useReplaceRefs=false",
+];
 
 /** The ref of a session's checkpoint `name`; a session id and Trackwall's own names have no characters a ref refuses. */
 function checkpointRef(session: string, name: string): string {

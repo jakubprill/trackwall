@@ -41,6 +41,18 @@ export const ResumableSession = z.preprocess(
       approvals: TaskApprovals.default("ask"),
       /** The checkpoint of the repo's working copy a repo session without approvals took before its first start (ADR-308). */
       checkpoint: SessionCheckpoint.nullable().default(null),
+      /**
+       * A sandboxed repo session's run settings of its repo at its first start (ADR-308, as a sandboxed task's in
+       * `tasks.json`, ADR-181 addendum): git in the repo runs only while they match, so a hook or a filter the agent
+       * wrote into `.git` never runs outside the sandbox, a restore of the checkpoint included.
+       */
+      runSettings: z
+        .object({
+          digest: z.string().regex(/^[0-9a-f]{64}$/),
+          snapshot: z.record(z.string().max(4096), z.string().regex(/^[0-9a-f]{64}$/)).nullable(),
+        })
+        .nullable()
+        .default(null),
     })
     .refine((s) => !s.supervisor || (s.repo === null && s.task === null), "the supervisor has no repo and no task")
     // A hand edit must not start jdtls where no start could have (ADR-175): Java navigation needs a repo's build.
@@ -49,17 +61,24 @@ export const ResumableSession = z.preprocess(
     .refine(
       (s) => s.approvals === "ask" || (s.repo !== null && s.task === null && s.checkpoint !== null),
       "no approvals needs a repo session with a checkpoint",
-    ),
+    )
+    .refine((s) => s.runSettings === null || s.approvals === "auto", "only a repo session without approvals keeps run settings"),
 );
 export type ResumableSession = z.infer<typeof ResumableSession>;
 
 /**
  * What a repo or free session (a session the user starts without a task) started with that each of its starts repeats,
  * the first, a restart and a daemon restart (ADR-175): its model and, in a repo, Java navigation, and its approvals mode
- * with the checkpoint taken for it (ADR-308). A task's sessions take them from the task, the supervisor has none.
+ * with the checkpoint and the run settings taken for it (ADR-308). A task's sessions take them from the task, the supervisor has none.
  */
-export type SessionStartOptions = Pick<ResumableSession, "model" | "javaNavigation" | "approvals" | "checkpoint">;
-export const PLAIN_START: SessionStartOptions = { model: null, javaNavigation: false, approvals: "ask", checkpoint: null };
+export type SessionStartOptions = Pick<ResumableSession, "model" | "javaNavigation" | "approvals" | "checkpoint" | "runSettings">;
+export const PLAIN_START: SessionStartOptions = {
+  model: null,
+  javaNavigation: false,
+  approvals: "ask",
+  checkpoint: null,
+  runSettings: null,
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
