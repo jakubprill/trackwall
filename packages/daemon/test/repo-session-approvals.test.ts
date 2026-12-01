@@ -191,7 +191,10 @@ describe.skipIf(process.versions.bun === undefined)("a repo session without appr
       const started = await daemon.post(agentsApi.start, { repo: "shop", approvals: "auto" });
       await agents.stop(started.id);
       // What a sandboxed agent could write where Copilot CLI's sandbox grants the repo's git directory (§8).
-      writeFileSync(join(repo, ".git", "config"), `${readFileSync(join(repo, ".git", "config"), "utf8")}[core]\n\tfsmonitor = touch /tmp/ran\n`);
+      writeFileSync(
+        join(repo, ".git", "config"),
+        `${readFileSync(join(repo, ".git", "config"), "utf8")}[core]\n\tfsmonitor = touch /tmp/ran\n`,
+      );
 
       await expect(agents.restoreCheckpoint(started.id)).rejects.toThrow(
         `git in ${repo} is refused: the repo's git settings that make git run a program changed`,
