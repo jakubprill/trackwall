@@ -1,10 +1,11 @@
-//! `trackwall://` links (ADR-52): `trackwall://repo/<repo id>`, `trackwall://session/<session id>` and
-//! `trackwall://task/<task id>` (also a task proposal, which has the id of the task it becomes) show that thing in the
-//! window, so an agent or a notification can point the user at it.
+//! `trackwall://` links (ADR-52): `trackwall://repo/<repo id>`, `trackwall://session/<session id>`,
+//! `trackwall://task/<task id>` (also a task proposal, which has the id of the task it becomes) and
+//! `trackwall://item/<item id>` (a board item in Plan, ADR-306) show that thing in the window, so an agent or a
+//! notification can point the user at it.
 //!
 //! A link comes from anywhere (a web page, a chat, an agent's text), so it is untrusted. The shell checks the shape
 //! (scheme, kind, one id of safe characters, nothing else) and the UI checks the id against the protocol schemas
-//! (`RepoId`, `SessionId`, `TaskId`), which stay the only definition of an id. Anything else only shows the window. A
+//! (`RepoId`, `SessionId`, `TaskId`, `BoardItemId`), which stay the only definition of an id. Anything else only shows the window. A
 //! link never starts, stops or changes anything. macOS takes the scheme from `Info.plist` (`plugins.deep-link` in
 //! `tauri.conf.json`); Windows has no installer (portable zip), so a release build registers the scheme for the current
 //! user at every start, which also follows the folder when the user moves it.
@@ -39,6 +40,7 @@ pub fn parse(url: &Url) -> Option<Jump> {
         "repo" => Some(Jump::Repo(id)),
         "session" => Some(Jump::Session(id.to_ascii_lowercase())),
         "task" => Some(Jump::Task(id.to_ascii_lowercase())),
+        "item" => Some(Jump::Item(id.to_ascii_lowercase())),
         _ => None,
     }
 }
@@ -100,10 +102,11 @@ mod tests {
     }
 
     #[test]
-    fn a_link_names_a_repo_a_session_or_a_task() {
+    fn a_link_names_a_repo_a_session_a_task_or_a_board_item() {
         assert_eq!(jump("trackwall://repo/orders-api"), Some(Jump::Repo("orders-api".into())));
         assert_eq!(jump(&format!("trackwall://session/{ID}")), Some(Jump::Session(ID.into())));
         assert_eq!(jump(&format!("trackwall://task/{ID}")), Some(Jump::Task(ID.into())));
+        assert_eq!(jump(&format!("trackwall://Item/{}", ID.to_uppercase())), Some(Jump::Item(ID.into())));
     }
 
     #[test]

@@ -5,6 +5,7 @@ import {
   type BoardItem,
   childrenOf,
   compareSiblings,
+  isClosedColumn,
   TASK_PROMPT_MAX,
 } from "@trackwall/protocol";
 
@@ -13,9 +14,11 @@ import {
  * items in their order. Indent and outdent are moves the daemon makes (`board/move`); here only where they lead.
  */
 
-/** What the left column selects: the inbox, or one project with its tree. */
-/** What the left column of Plan selects: the inbox, a business project, or the workspace knowledge (ADR-170). */
-export type PlanPlace = { kind: "inbox" } | { kind: "project"; id: string } | { kind: "knowledge" };
+/**
+ * What the left column of Plan selects: the inbox, a business project, the workspace knowledge (ADR-170), or the items
+ * agents ask to close (ADR-306).
+ */
+export type PlanPlace = { kind: "inbox" } | { kind: "project"; id: string } | { kind: "knowledge" } | { kind: "close-requests" };
 
 /** A move as `board/move` takes it: under `parent`, before `before` (`null`: last). */
 export interface ItemMove {
@@ -29,7 +32,7 @@ export function projectsOf(items: readonly BoardItem[]): BoardItem[] {
 
 /** Done or dropped: a closed project is archived and listed apart on the left, a closed item is what "Hide done" hides. */
 export function isClosed(item: BoardItem): boolean {
-  return item.column === "done" || item.column === "dropped";
+  return isClosedColumn(item.column);
 }
 
 /** One row of a project's outline: the item and how deep it lies below the project (0: right under it). */

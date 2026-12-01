@@ -1,17 +1,18 @@
 import { z } from "zod";
 import { SessionId, TaskId } from "./agents.ts";
+import { BoardItemId } from "./board.ts";
 import { RepoId } from "./workspace.ts";
 
 /**
- * `trackwall://` links (ADR-52): a link to a repo, a session or a task shows it in the Trackwall window, so an agent
- * or a notification can point the user at it. The desktop shell parses them (`apps/desktop/src-tauri/src/link.rs`);
+ * `trackwall://` links (ADR-52): a link to a repo, a session, a task or a Plan item (ADR-306) shows it in the Trackwall
+ * window, so an agent or a notification can point the user at it. The desktop shell parses them (`apps/desktop/src-tauri/src/link.rs`);
  * a link only switches the view, never runs anything. A task link also opens a task proposal, which has the id of the
  * task it becomes.
  */
 export const TRACKWALL_LINK_SCHEME = "trackwall";
 
-/** What a link can point at; the id is a `RepoId`, `SessionId` or `TaskId`. */
-export const TRACKWALL_LINK_KINDS = ["repo", "session", "task"] as const;
+/** What a link can point at; the id is a `RepoId`, `SessionId`, `TaskId` or `BoardItemId`. */
+export const TRACKWALL_LINK_KINDS = ["repo", "session", "task", "item"] as const;
 export type TrackwallLinkKind = (typeof TRACKWALL_LINK_KINDS)[number];
 
 /** The id goes in as it is: ids have only URL-safe characters, and the MCP instruction passes placeholders like `<repo id>`. */
@@ -38,6 +39,7 @@ export const TrackwallLinkTarget = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("repo"), id: RepoId }),
   z.object({ kind: z.literal("session"), id: SessionId }),
   z.object({ kind: z.literal("task"), id: TaskId }),
+  z.object({ kind: z.literal("item"), id: BoardItemId }),
 ]);
 export type TrackwallLinkTarget = z.infer<typeof TrackwallLinkTarget>;
 
@@ -45,7 +47,7 @@ const WHOLE_LINK = new RegExp(`^${TRACKWALL_LINK_SCHEME}://([a-z]+)/([^/?#]+)/?$
 
 /**
  * The target of a link, at least as strict as the shell's `parse` in `link.rs`: the scheme and the kind without case,
- * one id and nothing else (no query, fragment, user, port or empty segment), a session or task UUID in lower case, the
+ * one id and nothing else (no query, fragment, user, port or empty segment), a session, task or item UUID in lower case, the
  * id checked against the protocol schema of its kind. Anything else is `undefined`.
  */
 export function parseTrackwallLink(url: string): TrackwallLinkTarget | undefined {

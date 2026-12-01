@@ -986,9 +986,13 @@ What an entry says: how to build, run or test something; a link between repos th
 Everything the user keeps to do before it becomes a task: business projects, the items they are split into, and ideas. Files in `.trackwall/board` of the projects folder, one per board item (ADR-133). The board records the user's split; nothing starts from it by itself.
 _Avoid_: backlog, tracker, kanban (a possible view of the board, not the board)
 
-**Board item** (`BoardItem`, `BoardItemId`, MCP tools `list_items`, `get_item`, `create_item`, `update_item`; "item" in the UI and the tools):
+**Board item** (`BoardItem`, `BoardItemId`, MCP tools `list_items`, `get_item`, `create_item`, `update_item`, `ask_to_close_item`; "item" in the UI and the tools, `trackwall://item/<id>` as a link):
 One entry of the board: a project or an item, with a title, a body (the plan and notes, Markdown), a parent, a board column, repos and a link to a ticket. Who wrote it is `createdBy`: the user or an agent with its task.
 _Avoid_: card (that is a repo card), ticket, issue (those are in the user's tracker, the item links to them), note
+
+**Close request** (`CloseRequest`, `BoardItem.closeRequest`, MCP tool `ask_to_close_item`, `boardApi.answerCloseRequest`; "Asks to close" on Home, "The agent asks to close this item" in Plan):
+An agent's question whether to close a board item whose work it finished, with its reason (ADR-306). The item stays where it is until the user answers: "Close item" moves it to "Done", "Keep open" takes the question back. The user's own "Done" or "Dropped" answers it too.
+_Avoid_: ready to close (that is a task's, ADR-282), close (only the user closes)
 
 **Project** (`BoardItemKind` `project`; "Project" in the UI):
 A root of the board for one business project; its items hang under it as a tree. Only the user creates one, and "Archive project" (column `done` or `dropped`) moves it under "Archived".
@@ -999,7 +1003,7 @@ An item not filed under a project yet, written down so it is not lost: with Alt+
 _Avoid_: draft, note
 
 **Board column** (`BoardColumn`: `ideas`, `ready`, `in_progress`, `review`, `done`, `dropped`; "Column" in the UI, `COLUMN_LABELS`):
-How far an item is: "Idea", "Ready", "In progress", "In review", "Done", "Dropped". An agent moves an item only between `ideas` and `ready`; the item's tasks move it to "In progress" and "In review", and back to "Ready" when the last task on an item still in progress is removed (`TaskWorkColumn`, ADR-213), and only the user sets "Done" and "Dropped", by hand or by closing the last task on an item ready to close (ADR-282).
+How far an item is: "Idea", "Ready", "In progress", "In review", "Done", "Dropped". An agent moves an item only between `ideas` and `ready`; the item's tasks move it to "In progress" and "In review", and back to "Ready" when the last task on an item still in progress is removed (`TaskWorkColumn`, ADR-213), and only the user sets "Done" and "Dropped", by hand, by closing the last task on an item ready to close (ADR-282) or by "Close item" on an agent's close request (ADR-306).
 _Avoid_: status (a repo's is `RepoStatus`), state (a session's)
 
 **Task item** (`Task.item`, `TaskProposal.item`):

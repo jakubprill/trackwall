@@ -99,7 +99,7 @@ test("the kinds of jump targets (`kind`) are the same in the shell and in the UI
   const kinds = (source: string) => [...source.matchAll(/kind: z\.literal\("([\w-]+)"\)/g)].map((m) => m[1]);
   expect(uiSource).toContain("...TrackwallLinkTarget.options,");
   const ui = [...kinds(read("packages/protocol/src/links.ts")), ...kinds(uiSource)];
-  expect(shell).toEqual(["repo", "session", "task", "proposal", "next-waiting"]);
+  expect(shell).toEqual(["repo", "session", "task", "item", "proposal", "next-waiting"]);
   expect(ui).toEqual(shell);
 });
 

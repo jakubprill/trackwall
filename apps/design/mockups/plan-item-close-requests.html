@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agent asks to close a Plan item</title>
+<link rel="stylesheet" href="../tokens.css">
+</head>
+<body>
+<style>
+/* Layout: stacked frames, each a scaled-down part of the app window: the agent's answer, Home's "Needs you" and Plan's item panel. */
+:root {
+  --bg: var(--background);
+  --fg: var(--foreground);
+  --muted-fg: var(--muted-foreground);
+  --ok-bg: color-mix(in oklch, var(--success) 10%, transparent);
+  --ok-line: color-mix(in oklch, var(--success) 40%, transparent);
+  --bad-bg: color-mix(in oklch, var(--destructive) 10%, transparent);
+  --bad-line: color-mix(in oklch, var(--destructive) 40%, transparent);
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); margin: 0; }
+main { max-width: 1140px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+h1 { font-size: 22px; margin: 0; text-wrap: balance; }
+h2 { font-size: 16px; margin: 0; display: flex; gap: 10px; align-items: center; }
+p { margin: 0; line-height: 1.5; max-width: 75ch; color: var(--muted-fg); }
+.intro, .frame-block { display: flex; flex-direction: column; gap: 10px; }
+.frame-wrap { overflow-x: auto; }
+.state { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; color: var(--muted-fg); font-weight: 400; }
+.state.chosen { color: var(--success); }
+.state.rejected { color: var(--destructive); }
+.window { width: 1100px; border: 1px solid var(--border); border-radius: 6px; display: flex; background: var(--bg); overflow: hidden; font-size: 13px; }
+.rail { width: 44px; border-right: 1px solid var(--border); flex: none; }
+.hud { font-family: var(--font-mono); font-size: 10px; letter-spacing: var(--tracking-hud); text-transform: uppercase; color: var(--muted-fg); }
+.hud b { color: var(--primary); font-weight: 400; }
+.muted { color: var(--muted-fg); }
+.xs { font-size: 11px; }
+.mono { font-family: var(--font-mono); }
+.link { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.btn { border: 1px solid var(--input); border-radius: var(--radius); padding: 4px 10px; color: var(--fg); background: transparent; font: inherit; font-size: 12px; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+.btn.pri { background: var(--primary); color: var(--primary-foreground); border-color: transparent; font-weight: 500; }
+.btn.gh { border-color: transparent; color: var(--muted-fg); }
+.btn.sm { padding: 2px 8px; font-size: 11px; }
+.chip { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; white-space: nowrap; background: var(--muted); }
+.chip.ok { color: var(--success); border-color: var(--ok-line); background: var(--ok-bg); }
+.chip.wa { color: var(--warning); border-color: color-mix(in oklch, var(--warning) 40%, transparent); background: color-mix(in oklch, var(--warning) 12%, transparent); }
+/* Conversation */
+.conv { flex: 1; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+.msg { border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); padding: 10px 14px; line-height: 1.55; max-width: 760px; }
+.msg ul { margin: 4px 0 0; padding-left: 18px; }
+.tool { font-family: var(--font-mono); font-size: 12px; color: var(--muted-fg); display: flex; gap: 8px; align-items: center; }
+.tool .ok { color: var(--success); }
+/* Needs you */
+.needs { width: 330px; border-right: 1px solid var(--border); background: var(--card); padding: 12px 0; display: flex; flex-direction: column; gap: 4px; flex: none; }
+.needs .hud { padding: 8px 16px 4px; display: flex; gap: 6px; align-items: center; }
+.qi { margin: 0 8px; padding: 6px 8px; border-radius: 4px; display: flex; flex-direction: column; gap: 3px; }
+.qi .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.qi .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qi .path { font-size: 11px; color: var(--muted-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qi .why { font-size: 11px; color: var(--muted-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.qi .acts { display: flex; gap: 6px; padding-top: 2px; }
+.qi.sel { background: var(--accent); }
+.scene { flex: 1; background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 24px 24px; display: grid; place-items: center; color: var(--muted-fg); }
+.status { color: var(--primary); font-family: var(--font-mono); font-size: 11px; white-space: nowrap; }
+/* Plan */
+.places { width: 210px; border-right: 1px solid var(--border); padding: 12px 0; flex: none; display: flex; flex-direction: column; gap: 2px; }
+.pl { padding: 6px 16px; display: flex; justify-content: space-between; }
+.pl.on { background: var(--accent); }
+.outline { flex: 1; border-right: 1px solid var(--border); padding: 14px 20px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.orow { display: flex; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 4px; }
+.orow.sel { outline: 1px solid var(--primary); background: var(--accent); }
+.orow .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-mark { color: var(--success); font-size: 11px; flex: none; }
+.panel { width: 400px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; flex: none; }
+.ask { border: 1px solid var(--ok-line); background: var(--ok-bg); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ask b { font-weight: 600; }
+.ask ul { margin: 0; padding-left: 18px; line-height: 1.55; }
+/* View bar with badges */
+.bar { width: 44px; border-right: 1px solid var(--border); flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 12px; }
+.ico { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); position: relative; display: grid; place-items: center; font-family: var(--font-mono); font-size: 10px; color: var(--muted-fg); }
+.ico.on { border-color: var(--primary); color: var(--primary); }
+.badge { position: absolute; top: -6px; right: -8px; background: var(--primary); color: var(--primary-foreground); border-radius: 8px; font-size: 9px; padding: 0 4px; line-height: 14px; }
+.asked-list { display: flex; flex-direction: column; gap: 6px; max-width: 620px; }
+.asked-list .qi { border: 1px solid var(--border); margin: 0; padding: 10px 12px; }
+/* Copilot CLI dialog */
+.term { flex: 1; background: oklch(0.12 0.005 285); font-family: var(--font-mono); font-size: 12px; padding: 16px 20px; line-height: 1.6; color: var(--fg); }
+.term .box { border: 1px solid var(--border); padding: 8px 12px; border-radius: 4px; max-width: 760px; }
+</style>
+<main>
+  <div class="intro">
+    <h1>Agent asks to close a Plan item</h1>
+    <p>An agent that finished the work of a Plan item can only tell the user to close it, and its answer names items the user cannot find. Two changes: every item the agent names is a link that opens it in Plan, and the agent can ask to close an item with a new MCP tool; the item closes only when the user presses “Close item”. Sample data only.</p>
+  </div>
+
+  <section class="frame-block">
+    <h2>1. Today: the agent's answer names items the user cannot find <span class="state">today</span></h2>
+    <p>The agent cannot move an item past “ready”, so it asks the user to close it, in words, without saying where the item is.</p>
+    <div class="frame-wrap"><div class="window" style="height:230px">
+      <div class="rail"></div>
+      <div class="conv">
+        <div class="msg">Done: the price cache is in shop-bff with a 30 s expiry, and the cart page shows the delivery estimate. Tests pass.<br>
+          Please close the issues for the price cache and the delivery estimate, and the subtask about the expiry setting.</div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="frame-block">
+    <h2>2. Links to items, and the agent asks to close <span class="state chosen">built</span></h2>
+    <p>Every item the agent names is a <span class="mono">trackwall://item/&lt;id&gt;</span> link with the item's title as its text, in the conversation and in the terminal. A click opens Plan on that item, in the inbox or in its project. The agent asks to close each item with <span class="mono">ask_to_close_item</span>; the call only queues the question, and the agent hears the answer through its updates.</p>
+    <div class="frame-wrap"><div class="window" style="height:250px">
+      <div class="rail"></div>
+      <div class="conv">
+        <div class="msg">Done: the price cache is in shop-bff with a 30 s expiry, and the cart page shows the delivery estimate. Tests pass.<br>
+          I asked you to close these items; each waits in “Needs you”:
+          <ul>
+            <li><span class="link">Cache product prices in shop-bff for 30 s</span> (Checkout redesign)</li>
+            <li><span class="link">Make the cache expiry a setting</span> (under the one above)</li>
+            <li><span class="link">Show the delivery estimate on the cart page</span> (inbox)</li>
+          </ul></div>
+        <div class="tool"><span class="ok">✓</span> trackwall · ask_to_close_item · 3 calls</div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="frame-block">
+    <h2>3. Home: “Asks to close” under “Ready to close” <span class="state chosen">built</span></h2>
+    <p>Below the tasks whose agent says their work is over, one row per item an agent asks to close: its title, where it sits, who asks and why in two lines, “Close” and “Keep open”. A click on the title opens the item in Plan. “Close all” stays the tasks' own: an item is closed one by one, after its reason is read.</p>
+    <div class="frame-wrap"><div class="window" style="height:560px">
+      <div class="rail"></div>
+      <div class="needs">
+        <div class="hud">Needs you <b>// 00</b></div>
+        <div class="qi muted">No session is waiting for you.</div>
+        <div class="hud" style="padding-top:14px">✓ Ready to close <b>// 01</b></div>
+        <div style="padding:2px 16px 6px"><span class="btn sm">✓✓ Close all</span></div>
+        <div class="qi"><div class="top"><span class="title">shop-bff · Cache product prices</span><span class="status">READY TO CLOSE</span></div></div>
+        <div class="hud" style="padding-top:14px">☑ Asks to close <b>// 03</b></div>
+        <div class="qi">
+          <div class="title">Show the delivery estimate on the cart page</div>
+          <div class="path">Inbox</div>
+          <div class="why">An agent: done by the task “Delivery estimate in cart”, merged.</div>
+          <div class="acts"><span class="btn sm pri">Close</span><span class="btn sm gh">Keep open</span></div>
+        </div>
+        <div class="qi">
+          <div class="title">Cache product prices in shop-bff for 30 s</div>
+          <div class="path">Checkout redesign › Pricing</div>
+          <div class="why">The agent of “Cache product prices”: the cache and its test are merged into the task branch, review passed.</div>
+          <div class="acts"><span class="btn sm pri">Close</span><span class="btn sm gh">Keep open</span></div>
+        </div>
+        <div class="qi">
+          <div class="title">Make the cache expiry a setting</div>
+          <div class="path">Checkout redesign › Pricing › Cache product prices…</div>
+          <div class="why">The agent of “Cache product prices”: the expiry is read from pricing.cache-ttl.</div>
+          <div class="acts"><span class="btn sm pri">Close</span><span class="btn sm gh">Keep open</span></div>
+        </div>
+      </div>
+      <div class="scene">3D scene</div>
+    </div></div>
+  </section>
+
+  <section class="frame-block">
+    <h2>4. Plan: the item shows the question <span class="state chosen">built</span></h2>
+    <p>The link and the row open the item here. The panel opens with the agent's question on top: who asks, why, what stays open under it, “Close item” and “Keep open”. In the outline and the inbox a double tick marks every item with a question. Closing moves the item to Done, as the user's own “Done” does; nothing else changes, the items under it keep their column.</p>
+    <div class="frame-wrap"><div class="window" style="height:440px">
+      <div class="rail"></div>
+      <div class="places">
+        <div class="hud" style="padding:4px 16px 8px">Plan</div>
+        <div class="pl"><span>Inbox</span><span class="muted">3</span></div>
+        <div class="pl"><span>Knowledge</span></div>
+        <div class="hud" style="padding:12px 16px 4px">Projects</div>
+        <div class="pl on"><span>Checkout redesign</span><span class="muted">2/9</span></div>
+        <div class="pl"><span>Price changes</span><span class="muted">0/2</span></div>
+      </div>
+      <div class="outline">
+        <div style="font-size:17px;font-weight:500;padding-bottom:6px">Checkout redesign</div>
+        <div class="orow"><span class="t">Pricing</span><span class="chip">in progress</span></div>
+        <div class="orow sel" style="margin-left:18px"><span class="ask-mark" title="An agent asks to close it">✓✓</span><span class="t">Cache product prices in shop-bff for 30 s</span><span class="chip wa">review</span></div>
+        <div class="orow" style="margin-left:36px"><span class="ask-mark">✓✓</span><span class="t">Make the cache expiry a setting</span><span class="chip">ready</span></div>
+        <div class="orow" style="margin-left:36px"><span class="t">Warm the cache after a deploy</span><span class="chip">ideas</span></div>
+        <div class="orow"><span class="t">Payment</span><span class="chip">ready</span></div>
+        <div class="orow"><span class="t">Address form</span><span class="chip ok">done</span></div>
+      </div>
+      <div class="panel">
+        <div class="hud">Item · Checkout redesign › Pricing</div>
+        <div class="ask">
+          <div><b>The agent asks to close this item</b> <span class="muted xs">· agent of “Cache product prices” · 4 min ago</span></div>
+          <div>The cache and its test are merged into the task branch, review passed.</div>
+          <div class="muted xs">2 items under it stay open: Make the cache expiry a setting, Warm the cache after a deploy.</div>
+          <div style="display:flex;gap:8px"><span class="btn pri">Close item</span><span class="btn gh">Keep open</span></div>
+        </div>
+        <div style="font-size:17px;font-weight:500">Cache product prices in shop-bff for 30 s</div>
+        <div class="muted" style="line-height:1.55">The product page calls pricing on every render; a short cache would cut the p95 by half.</div>
+        <div><span class="chip">shop-bff</span></div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="frame-block">
+    <h2>6. Without Home: Plan counts and lists them <span class="state chosen">built</span></h2>
+    <p>Home has no icon on the view bar until the user shows it, so the questions cannot live only there. Plan's icon counts the items agents ask to close, as Sessions' icon counts the sessions waiting. In Plan, “Asks to close” stands first among the places, above the inbox, while there is any question; it lists the same rows as Home, with “Close” and “Keep open”, and a click on a title opens the item with its question. The link in the agent's answer still opens the item directly.</p>
+    <div class="frame-wrap"><div class="window" style="height:440px">
+      <div class="bar">
+        <div class="ico">S<span class="badge">1</span></div>
+        <div class="ico">R</div>
+        <div class="ico">O</div>
+        <div class="ico on">P<span class="badge">3</span></div>
+        <div class="ico">F</div>
+      </div>
+      <div class="places">
+        <div class="hud" style="padding:4px 16px 8px">Plan</div>
+        <div class="pl on"><span>☑ Asks to close</span><span class="muted">3</span></div>
+        <div class="pl"><span>Inbox</span><span class="muted">3</span></div>
+        <div class="pl"><span>Knowledge</span></div>
+        <div class="hud" style="padding:12px 16px 4px">Projects</div>
+        <div class="pl"><span>Checkout redesign</span><span class="muted">2/9</span></div>
+        <div class="pl"><span>Price changes</span><span class="muted">0/2</span></div>
+      </div>
+      <div class="outline">
+        <div style="font-size:17px;font-weight:500;padding-bottom:6px">Asks to close</div>
+        <div class="asked-list">
+          <div class="qi">
+            <div class="title">Show the delivery estimate on the cart page</div>
+            <div class="path">Inbox</div>
+            <div class="why">An agent: done by the task “Delivery estimate in cart”, merged.</div>
+            <div class="acts"><span class="btn sm pri">Close</span><span class="btn sm gh">Keep open</span></div>
+          </div>
+          <div class="qi">
+            <div class="title">Cache product prices in shop-bff for 30 s</div>
+            <div class="path">Checkout redesign › Pricing</div>
+            <div class="why">The agent of “Cache product prices”: the cache and its test are merged into the task branch, review passed.</div>
+            <div class="acts"><span class="btn sm pri">Close</span><span class="btn sm gh">Keep open</span></div>
+          </div>
+          <div class="qi">
+            <div class="title">Make the cache expiry a setting</div>
+            <div class="path">Checkout redesign › Pricing › Cache product prices…</div>
+            <div class="why">The agent of “Cache product prices”: the expiry is read from pricing.cache-ttl.</div>
+            <div class="acts"><span class="btn sm pri">Close</span><span class="btn sm gh">Keep open</span></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="frame-block">
+    <h2>5. Not this: Copilot CLI's own approval <span class="state rejected">rejected</span></h2>
+    <p>A plain <span class="mono">close_item</span> tool would be guarded only by Copilot CLI's tool approval. It shows the item's id, not its title or place; a task started with “No approvals” or with “Always allow” for the tool would close items without asking; and the question would sit inside one session's screen instead of where the user looks after the work.</p>
+    <div class="frame-wrap"><div class="window" style="height:170px">
+      <div class="rail"></div>
+      <div class="term">
+        <div class="box">Allow tool: trackwall-close_item<br>{"item":"01JD8Q3W6M2YV7K9T4R1N5B0XC"}<br><br>❯ 1. Yes&nbsp;&nbsp;&nbsp;2. Yes, and don't ask again for this tool&nbsp;&nbsp;&nbsp;3. No (Esc)</div>
+      </div>
+    </div></div>
+  </section>
+</main>
+</body>
+</html>

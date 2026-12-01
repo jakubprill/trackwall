@@ -39,8 +39,9 @@ import { sessionText } from "./session-text.ts";
  * `propose_task` (a proposal, which only the user turns into a task in the UI), `propose_routine` (a routine file,
  * which runs only once the user approves its content in the UI, ADR-173), `propose_knowledge` (an entry of workspace
  * knowledge, which reaches sessions only once the user approves its content, ADR-170), `report_result` (the summary of the
- * session's own task), ADR-39, and `create_item` and `update_item` (the user's board, from which nothing starts by
- * itself, ADR-133) write anything, `get_review_comments` marks the user's review comments read (ADR-62),
+ * session's own task), ADR-39, `create_item` and `update_item` (the user's board, from which nothing starts by
+ * itself, ADR-133) and `ask_to_close_item` (a question on a board item, which closes only on the user's answer, ADR-306)
+ * write anything, `get_review_comments` marks the user's review comments read (ADR-62),
  * `send_message` queues text for the session of a task the caller proposed, and `get_messages` and `get_updates` mark
  * what they return read (ADR-68);
  * only `run_mise_task` and `stop_mise_task` start and stop processes: a mise task from the current list of the repo's
@@ -326,6 +327,10 @@ const runs: ToolRuns = {
     return { item };
   },
   updateItem: async (facade, { item, ...change }) => ({ item: await facade.board.updateByAgent(item, change) }),
+  askToCloseItem: async (facade, { item, reason }, { caller }) => {
+    const { task } = await facade.agents.findingsPlace(caller);
+    return { item: await facade.board.requestClose(item, reason, task) };
+  },
   reportResult: async (facade, { summary, checkSteps, reproTest, readyToClose }, { caller }) => ({
     task: await facade.agents.reportSummary(caller, { text: summary, checkSteps, reproTest: reproTest ?? null }, readyToClose),
   }),
@@ -418,6 +423,7 @@ export const TOOL_REGISTRATIONS: readonly ToolRegistration[] = [
   defineTool(mcpTools.getItem, runs.getItem),
   defineTool(mcpTools.createItem, runs.createItem),
   defineTool(mcpTools.updateItem, runs.updateItem),
+  defineTool(mcpTools.askToCloseItem, runs.askToCloseItem),
   defineTool(mcpTools.reportResult, runs.reportResult),
   defineTool(mcpTools.getReviewComments, runs.getReviewComments),
   defineTool(mcpTools.sendMessage, runs.sendMessage),

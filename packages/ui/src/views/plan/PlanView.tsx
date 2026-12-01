@@ -1,21 +1,22 @@
-import type { BoardItem, BoardRevision, KnowledgeListEntry, SessionList, Task, TaskOutcome } from "@trackwall/protocol";
+import type { BoardItem, KnowledgeListEntry, SessionList, Task, TaskOutcome } from "@trackwall/protocol";
 import { RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ErrorWithRetry } from "@/components/ErrorWithRetry";
 import { Loading } from "@/components/Loading";
 import { TrustedFolderNote } from "@/components/TrustedFolderNote";
 import { Button } from "@/components/ui/button";
 import { type PlanPlace, placeOfSelected, startPrompt } from "@/lib/board-tree";
+import { type AskedItem, itemsAskedToClose } from "@/lib/close-requests";
 import type { Connection } from "@/lib/connection";
-import type { LiveFeed } from "@/lib/daemon-events";
 import { ideaShortcutLabel } from "@/lib/idea-shortcut";
 import { type InboxFilter, ideaAfter, shownIdeas } from "@/lib/inbox-triage";
 import { type ItemTaskIndex, itemTaskIndex } from "@/lib/plan-progress";
 import { IS_MAC } from "@/lib/platform";
 import type { SessionSelection } from "@/lib/session-entries";
-import { useBoard } from "@/lib/use-board";
+import type { BoardRemote } from "@/lib/use-board";
 import { useKnowledge } from "@/lib/use-knowledge";
 import { NewSession } from "@/views/sessions/NewSession";
+import { CloseRequestList } from "./CloseRequestList.tsx";
 import { InboxTriage } from "./InboxTriage.tsx";
 import { ItemPanel } from "./ItemPanel.tsx";
 import { KnowledgeList } from "./KnowledgeList.tsx";
@@ -27,38 +28,44 @@ import { PlanSplit } from "./PlanSplit.tsx";
 /**
  * The Plan view (ADR-133): the inbox of ideas and the business projects on the left, the inbox's ideas to sort (ADR-214)
  * or the selected project's items as an outline in the middle, where the user splits the work, and the selected item on the right, with the tasks started on
- * it and "Start task". Nothing here starts work by itself. The workspace knowledge (ADR-170) takes the middle when chosen
- * on the left.
+ * it and "Start task". Nothing here starts work by itself. The workspace knowledge (ADR-170) or the items agents ask to
+ * close (ADR-306) take the middle when chosen on the left.
  */
 export function PlanView({
   conn,
-  boardLive,
+  board,
   sessions,
   outcomes,
+  openItem,
   onOpenInSessions,
 }: {
   conn: Connection;
-  boardLive: LiveFeed<BoardRevision> | undefined;
+  /** The board, read once in `App` for the view bar's count of items agents ask to close. */
+  board: BoardRemote;
+  /** The item a `trackwall://item` link opens (ADR-306): selected, in its project or the inbox, once the board is read. */
+  openItem?: string;
   sessions: SessionList | undefined;
   /** Every task's outcome by task (ADR-154), for the state of an item's tasks. */
   outcomes: ReadonlyMap<string, TaskOutcome>;
   onOpenInSessions: (selection: SessionSelection) => void;
 }) {
-  const board = useBoard(conn, boardLive);
   const [place, setPlace] = useState<PlanPlace>({ kind: "inbox" });
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState<string | undefined>(openItem);
   const [starting, setStarting] = useState<string>();
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>("all");
   const { knowledge, entries, entry, select: selectEntry, filter, setFilter } = useKnowledge(conn, place.kind === "knowledge");
   const tasks = sessions?.tasks ?? [];
   const items = board.data?.items ?? [];
+  useOpenItem(board.data?.items, openItem, setPlace, setSelected);
   const taskIndex = useMemo(
     () => itemTaskIndex({ tasks: sessions?.tasks ?? [], sessions: sessions?.sessions ?? [], outcomes }),
     [sessions, outcomes],
   );
-  // The inbox opens on its newest idea, so sorting starts without a click and the right column is never empty there.
-  const firstIdea = place.kind === "inbox" ? shownIdeas(items, inboxFilter)[0] : undefined;
-  const shown = selected ?? firstIdea?.id;
+  const asked = useMemo(() => itemsAskedToClose(items), [items]);
+  // The inbox opens on its newest idea, so sorting starts without a click and the right column is never empty there;
+  // "Asks to close" on the oldest question, for the same reason.
+  const first = place.kind === "inbox" ? shownIdeas(items, inboxFilter)[0] : place.kind === "close-requests" ? asked[0] : undefined;
+  const shown = selected ?? first?.id;
   const item = place.kind === "knowledge" ? undefined : items.find((it) => it.id === shown);
   const startingItem = items.find((it) => it.id === starting);
   const choosePlace = (next: PlanPlace) => {
@@ -130,6 +137,7 @@ export function PlanView({
                 <PlaceItems
                   conn={conn}
                   items={items}
+                  asked={asked}
                   tasks={tasks}
                   taskIndex={taskIndex}
                   place={place}
@@ -177,6 +185,26 @@ export function PlanView({
   );
 }
 
+/**
+ * Once the board is read, shows the place of the item a link opened: its project, or the inbox for an idea. An item no
+ * longer on the board leaves the inbox on its newest idea.
+ */
+function useOpenItem(
+  items: readonly BoardItem[] | undefined,
+  openItem: string | undefined,
+  setPlace: (place: PlanPlace) => void,
+  setSelected: (id: string | undefined) => void,
+): void {
+  const [pending, setPending] = useState(openItem !== undefined);
+  useEffect(() => {
+    if (!pending || items === undefined) return;
+    setPending(false);
+    if (!items.some((it) => it.id === openItem)) return setSelected(undefined);
+    const place = placeOfSelected(items, { kind: "inbox" }, openItem);
+    if (place) setPlace(place);
+  }, [pending, items, openItem, setPlace, setSelected]);
+}
+
 /** The right side: the selected entry of the workspace knowledge, else the selected item, else what to do. */
 function SelectedPanel({
   conn,
@@ -222,6 +250,7 @@ function SelectedPanel({
       conn={conn}
       items={items}
       item={item}
+      tasks={tasks}
       taskIndex={taskIndex}
       onStartTask={() => onStartTask(item.id)}
       onOpenTask={onOpenTask}
@@ -243,7 +272,7 @@ function NothingSelected({ place }: { place: PlanPlace }) {
 }
 
 /** Reading the board, why it failed, and the files of it the daemon could not read. */
-function BoardState({ board }: { board: ReturnType<typeof useBoard> }) {
+function BoardState({ board }: { board: BoardRemote }) {
   if (board.error) return <ErrorWithRetry message={board.error} onRetry={board.reload} />;
   if (!board.data) {
     return (
@@ -264,10 +293,11 @@ function BoardState({ board }: { board: ReturnType<typeof useBoard> }) {
   );
 }
 
-/** The items of the place chosen on the left: the inbox's ideas to sort, or a project's outline. */
+/** The items of the place chosen on the left: the inbox's ideas to sort, the items agents ask to close, or a project's outline. */
 function PlaceItems({
   conn,
   items,
+  asked,
   tasks,
   taskIndex,
   place,
@@ -281,6 +311,7 @@ function PlaceItems({
 }: {
   conn: Connection;
   items: readonly BoardItem[];
+  asked: readonly AskedItem[];
   tasks: readonly Task[];
   taskIndex: ItemTaskIndex;
   place: PlanPlace;
@@ -305,6 +336,19 @@ function PlaceItems({
         onSelect={onSelect}
         onStartTask={onStartTask}
         onChanged={onChanged}
+      />
+    );
+  }
+  if (place.kind === "close-requests") {
+    return (
+      <CloseRequestList
+        conn={conn}
+        items={items}
+        asked={asked}
+        tasks={tasks}
+        selected={selected}
+        onSelect={onSelect}
+        onAnswered={onChanged}
       />
     );
   }

@@ -85,7 +85,17 @@ describe("the board (ADR-133)", () => {
     const now = "2026-10-29T20:00:00.000Z";
     for (let at = 1; at < MAX_BOARD_ITEMS; at++) {
       const id = `5b0c6a7e-0000-4000-8000-${at.toString().padStart(12, "0")}`;
-      const item = { ...NEW, id, kind: "item" as const, title: `Idea ${at}`, order: at, createdBy: USER, createdAt: now, updatedAt: now };
+      const item = {
+        ...NEW,
+        id,
+        kind: "item" as const,
+        title: `Idea ${at}`,
+        order: at,
+        createdBy: USER,
+        closeRequest: null,
+        createdAt: now,
+        updatedAt: now,
+      };
       writeFileSync(join(folder, `${id}.md`), writeItemFile(item));
     }
 
@@ -119,6 +129,31 @@ describe("the board (ADR-133)", () => {
     await expect(b.updateByAgent(project.id, { title: "Renamed" })).rejects.toThrow("an agent changes items, not projects");
     await expect(b.updateByAgent(started.id, { column: "ideas" })).rejects.toThrow("only the user moves it from there");
     expect(await b.updateByAgent(started.id, { body: "notes" })).toMatchObject({ body: "notes", column: "in_progress" });
+  });
+
+  test("an agent's close request waits on the item until the user closes it or keeps it open, and the user's own Done or Dropped takes it back", async () => {
+    const { board: b, folder } = board();
+    const project = await b.create({ ...NEW, kind: "project", title: "Checkout redesign", column: "ready" }, USER);
+    const item = await b.create({ ...NEW, kind: "item", title: "Cache product prices", parent: project.id, column: "review" }, USER);
+    const other = await b.create({ ...NEW, kind: "item", title: "Warm the cache", parent: project.id, column: "ready" }, USER);
+    const done = await b.create({ ...NEW, kind: "item", title: "Address form", column: "done" }, USER);
+    expect(readFileSync(join(folder, `${item.id}.md`), "utf8")).not.toContain("closeRequest");
+
+    const asked = await b.requestClose(item.id, "merged, review passed", null);
+    expect(asked).toMatchObject({ column: "review", closeRequest: { reason: "merged, review passed", task: null } });
+    expect((await b.item(item.id)).closeRequest).toEqual(asked.closeRequest);
+    await expect(b.requestClose(project.id, "all done", null)).rejects.toThrow("an agent asks to close items, not projects");
+    await expect(b.requestClose(done.id, "all done", null)).rejects.toThrow(`item ${done.id} is already done`);
+    await expect(b.answerCloseRequest(other.id, "2026-11-30T10:00:00.000Z", true)).rejects.toThrow("no agent asks to close it");
+
+    const at = asked.closeRequest?.at ?? "";
+    expect(await b.answerCloseRequest(item.id, at, true)).toMatchObject({ column: "done", closeRequest: null });
+
+    const kept = await b.requestClose(other.id, "nothing left", "6f1c0a52-5c1f-4c55-9a4e-2f1d7c3b9e10");
+    expect(await b.answerCloseRequest(other.id, kept.closeRequest?.at ?? "", false)).toMatchObject({ column: "ready", closeRequest: null });
+
+    await b.requestClose(other.id, "nothing left", null);
+    expect(await b.update(other.id, { column: "dropped" })).toMatchObject({ column: "dropped", closeRequest: null });
   });
 
   test("a user's save that names an older version than the item's is refused and writes nothing (ADR-232)", async () => {

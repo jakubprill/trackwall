@@ -11,20 +11,24 @@ import {
   BoardItemKind,
   BoardItemRepos,
   BoardItemTitle,
+  ItemCloseReason,
 } from "./board.ts";
+import { trackwallLink } from "./links.ts";
 import type { McpTool } from "./mcp.ts";
 import { LIST_REPOS, RepoArg } from "./mcp-args.ts";
 import { ExternalLink } from "./workspace.ts";
 
 /**
- * The MCP tools of the board (ADR-133, §4.18): reading the user's projects, items and ideas, and writing ideas and the
- * text of items. Part of `mcpTools`; a project, the tree and the columns past `ready` stay the user's.
+ * The MCP tools of the board (ADR-133, §4.18): reading the user's projects, items and ideas, writing ideas and the text
+ * of items, and asking the user to close an item (ADR-306). Part of `mcpTools`; a project, the tree and the columns past
+ * `ready` stay the user's.
  */
 
 export const LIST_ITEMS = "list_items";
 export const GET_ITEM = "get_item";
 export const CREATE_ITEM = "create_item";
 export const UPDATE_ITEM = "update_item";
+export const ASK_TO_CLOSE_ITEM = "ask_to_close_item";
 export const ItemArg = BoardItemId.describe(`board item id from ${LIST_ITEMS} or ${GET_ITEM} (the id field)`);
 
 /** How much of an item's body `list_items` returns; `get_item` gives the whole body. */
@@ -120,7 +124,8 @@ export const boardMcpTools = {
     description:
       "Change a board item's title, body, repos or link, or move it between ideas and ready, for example after the user " +
       "agreed on its plan with you. Only the fields given change. Projects, other columns, moving in the tree and removing " +
-      "are the user's, in Trackwall's Plan view; your task's own item moves to in review when you call report_result.",
+      "are the user's, in Trackwall's Plan view; your task's own item moves to in review when you call report_result. " +
+      `When an item's work is done, ask the user to close it with ${ASK_TO_CLOSE_ITEM}.`,
     args: z
       .object({
         item: ItemArg,
@@ -129,6 +134,26 @@ export const boardMcpTools = {
         repos: BoardItemRepos.optional(),
         link: ExternalLink.nullable().optional(),
         column: AgentBoardColumn.optional(),
+      })
+      .strict(),
+    result: BoardItemResult,
+  },
+  askToCloseItem: {
+    name: ASK_TO_CLOSE_ITEM,
+    readOnly: false,
+    destructive: false,
+    auditArgs: ["item"] as const,
+    description:
+      "Ask the user to close a board item whose work is done, instead of telling them in your answer to close it. One call " +
+      "per item, also for an item under another one. It only asks: the item stays where it is until the user presses " +
+      "Close item in Trackwall, which moves it to done, or Keep open, which takes the question back; asking again replaces " +
+      "your earlier reason. Give in reason what was done and where (a merge, a task, a commit), so the user can decide " +
+      `without you. Projects, and items already done or dropped, are refused. Then name each item in your answer as a link, ` +
+      `${trackwallLink("item", "<item id>")} with its title, which opens it in Trackwall's Plan; read get_item later to see the answer.`,
+    args: z
+      .object({
+        item: ItemArg,
+        reason: visibleText(ItemCloseReason).describe("why its work is done, e.g. Merged in task Cache prices; tests pass"),
       })
       .strict(),
     result: BoardItemResult,

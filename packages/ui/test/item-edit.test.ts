@@ -13,6 +13,7 @@ const base: BoardItem = {
   repos: ["shop"],
   link: null,
   createdBy: { kind: "user" },
+  closeRequest: null,
   createdAt: "2026-11-08T10:00:00.000Z",
   updatedAt: "2026-11-08T10:00:00.000Z",
 };

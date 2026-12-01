@@ -26,7 +26,7 @@ A task you start yourself, in one repo, that no agent proposed and that is no pa
 
 Then come the [workspace knowledge](/features/knowledge) entries you approved about the session's repo and your whole workspace, as your notes rather than rules, so the agent starts with what earlier agents had to find out.
 
-Last, except in a task's session, comes the guide to the [MCP server](/features/mcp): what each tool is for and in which order to use them, how to point you at a repo, session or task with a [trackwall:// link](/features/links), and the address of this documentation with its `llms.txt` index for AI tools. A task's agent does without it, because its role already names the tools it works with, and a task on several repos runs as several sessions that would each pay for the guide in every call. A session you start yourself outside Trackwall gets this guide only as described in [Connect Copilot CLI](/guide/connect-copilot-cli).
+Last, except in a task's session, comes the guide to the [MCP server](/features/mcp): what each tool is for and in which order to use them, how to point you at a repo, session, task or Plan item with a [trackwall:// link](/features/links), and the address of this documentation with its `llms.txt` index for AI tools. A task's agent does without it, because its role already names the tools it works with, and a task on several repos runs as several sessions that would each pay for the guide in every call. A session you start yourself outside Trackwall gets this guide only as described in [Connect Copilot CLI](/guide/connect-copilot-cli).
 
 ## Use it
 

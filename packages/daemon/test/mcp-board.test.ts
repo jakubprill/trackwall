@@ -234,7 +234,7 @@ describe.skipIf(process.versions.bun === undefined)("the board over MCP (ADR-133
     const agent = await connectSessionClient(daemon.api.port, daemon.home, session);
     clients.push(agent);
     const { tools } = await agent.listTools();
-    expect(tools.map((tool) => tool.name).filter((name) => /close|remove_task|end_task/.test(name))).toEqual([]);
+    expect(tools.map((tool) => tool.name).filter((name) => /close_task|remove_task|end_task/.test(name))).toEqual([]);
     await call(agent, "report_result", { summary: "Added the order history page; the user accepted it.", readyToClose: true });
     expect(daemon.facade.agents.task(task.id)).toMatchObject({ inReview: true, readyToClose: true });
     await waitForColumn(item.id, "review");
@@ -300,6 +300,54 @@ describe.skipIf(process.versions.bun === undefined)("the board over MCP (ADR-133
     // The user started the work by approving it, so the idea is now in progress (ADR-213).
     await waitForColumn(item.id, "in_progress");
     await daemon.facade.agents.stop(sessionOf(task.id));
+    await daemon.post(agentsApi.removeTask, { task: task.id, keepBranch: false, discardChanges: true });
+  }, 60_000);
+
+  test("an agent asks to close an item with ask_to_close_item; it closes only on the user's Close item, and Keep open only takes the question back", async () => {
+    const project = await daemon.post(boardApi.create, { kind: "project", title: "Checkout redesign", column: "ready" });
+    const item = await daemon.post(boardApi.create, { kind: "item", title: "Cache product prices", parent: project.id, column: "review" });
+    const agent = await outsideAgent();
+    // The agent cannot close it itself: update_item moves an item only between ideas and ready.
+    await expect(call(agent, "update_item", { item: item.id, column: "done" })).rejects.toThrow();
+
+    const asked = BoardItemResult.parse(
+      await call(agent, "ask_to_close_item", { item: item.id, reason: "The cache and its test are merged; review passed." }),
+    );
+    expect(asked.item).toMatchObject({
+      column: "review",
+      closeRequest: { reason: "The cache and its test are merged; review passed.", task: null },
+    });
+    const first = asked.item.closeRequest;
+    if (first === null) throw new Error("the item has no close request");
+    await daemon.post(boardApi.answerCloseRequest, { item: item.id, requestedAt: first.at, close: false });
+    expect(await daemon.facade.board.item(item.id)).toMatchObject({ column: "review", closeRequest: null });
+
+    const again = BoardItemResult.parse(await call(agent, "ask_to_close_item", { item: item.id, reason: "Merged into main now." }));
+    const second = again.item.closeRequest;
+    if (second === null) throw new Error("the item has no close request");
+    // The user answers the question they read: an answer to an older one is refused.
+    await expect(daemon.post(boardApi.answerCloseRequest, { item: item.id, requestedAt: first.at, close: true })).rejects.toThrow(
+      "the agent asked again",
+    );
+    await daemon.post(boardApi.answerCloseRequest, { item: item.id, requestedAt: second.at, close: true });
+    expect(await daemon.facade.board.item(item.id)).toMatchObject({ column: "done", closeRequest: null });
+
+    await expect(call(agent, "ask_to_close_item", { item: item.id, reason: "Done." })).rejects.toThrow("is already done");
+    await expect(call(agent, "ask_to_close_item", { item: project.id, reason: "Done." })).rejects.toThrow("not projects");
+  });
+
+  test("a task's agent asks to close an item in its own name, so the user sees which task asks", async () => {
+    const item = await daemon.post(boardApi.create, { kind: "item", title: "Make the cache expiry a setting", column: "ready" });
+    const task = await daemon.post(agentsApi.createTask, { repo: "shop", prompt: "make the expiry a setting", approvals: "ask" });
+    const session = sessionOf(task.id);
+    await waitFor(daemon.facade.agents, session, (s) => s.state !== null, "sessionStart");
+    const agent = await connectSessionClient(daemon.api.port, daemon.home, session);
+    clients.push(agent);
+
+    await call(agent, "ask_to_close_item", { item: item.id, reason: "The expiry is read from pricing.cache-ttl." });
+
+    expect((await daemon.facade.board.item(item.id)).closeRequest).toMatchObject({ task: task.id });
+    await daemon.facade.agents.stop(session);
     await daemon.post(agentsApi.removeTask, { task: task.id, keepBranch: false, discardChanges: true });
   }, 60_000);
 
