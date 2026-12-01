@@ -10,6 +10,7 @@ import type {
   PutAside,
   RepoHost,
   RepoStatusOk,
+  SessionCheckpoint,
   StatusRead,
   SyncResult,
   TaskChanges,
@@ -21,6 +22,7 @@ import { KeyedQueue } from "../../infra/keyed-queue.ts";
 import { type BackupFile, backupRemote, commitBackups, ensureBackupRepo, pushBackups, storeHead } from "./backup-repo.ts";
 import { commitMerge, freshBaseTip } from "./base-refresh.ts";
 import { branchOnRemote, pushBranch } from "./branch-push.ts";
+import { dropCheckpoints, restoreCheckpoint, takeCheckpoint } from "./checkpoint.ts";
 import { CommitMemo } from "./commit-memo.ts";
 import {
   type BranchTip,
@@ -346,6 +348,17 @@ export class Vcs {
     return commitBackups(dir, files, removed, message, await this.scratch());
   }
   readonly pushBackups = pushBackups;
+
+  // Checkpoints of a repo session's working copy (`checkpoint.ts`, ADR-308).
+  async takeCheckpoint(dir: string, session: string, name: string): Promise<SessionCheckpoint> {
+    return takeCheckpoint(dir, session, name, await this.scratch());
+  }
+
+  async restoreCheckpoint(dir: string, session: string, commit: string, before: string): Promise<SessionCheckpoint> {
+    return restoreCheckpoint(dir, session, commit, before, await this.scratch());
+  }
+
+  readonly dropCheckpoints = dropCheckpoints;
 
   // `git grep` over a commit's objects (`grep.ts`): source files for cards (ADR-30) and code search (ADR-40).
   readonly grepFiles = grepFiles;

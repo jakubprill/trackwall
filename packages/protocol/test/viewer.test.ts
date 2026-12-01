@@ -27,6 +27,7 @@ function session(over: Partial<Session>): Session {
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
     ...over,
   };
 }

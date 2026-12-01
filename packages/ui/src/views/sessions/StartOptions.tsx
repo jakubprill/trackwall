@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ProviderModelOptions } from "@/components/ProviderModelOptions";
 import { UnofferedModelNote } from "@/components/UnofferedModelNote";
 import { Input } from "@/components/ui/input";
+import type { ApprovalsPlace } from "@/lib/new-session";
 import type { SandboxNote } from "@/lib/sandbox";
 import { typedModel } from "@/lib/task-model";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,7 @@ import { cn } from "@/lib/utils";
 /**
  * The options of a new task or session as one row of pills under its prompt, on the New session form and on a task
  * proposal: each pill shows its state and a click changes it, its explanation is the pill's tooltip, and a pill is there
- * only where the option means something (an approvals mode only for a task in its own worktree, Java navigation only in
+ * only where the option means something (an approvals mode only for a task or a repo session, ADR-308, Java navigation only in
  * a repo tagged java, Plan first only for a task in the conversation view (ADR-229); the model and the conversation view for every task and session, ADR-175). A pill the user cannot turn on yet stays visible with the reason
  * in its tooltip. An option
  * that gives up a safeguard (no worktree, no approvals) has a warning dot, and no approvals also its consequences under
@@ -31,7 +32,8 @@ export function StartOptions({
   /** What the options belong to, named in every accessible name so that several proposals on one screen keep their controls apart. */
   subject?: string;
   worktree?: { value: boolean; onChange: (value: boolean) => void };
-  approvals?: { value: TaskApprovals; onChange: (value: TaskApprovals) => void };
+  /** `place`: a task's own worktree, or the repo's working copy of a repo session, guarded by a checkpoint (ADR-308). */
+  approvals?: { value: TaskApprovals; onChange: (value: TaskApprovals) => void; place: ApprovalsPlace };
   /** `suggestions`: the models of the session profile's provider (ADR-194), which the field offers as the user types. */
   model?: { value: string; onChange: (value: string) => void; suggestions?: readonly ProviderModel[] };
   /** `unavailable` is why it cannot be turned on now; `null` when it can. */
@@ -46,8 +48,8 @@ export function StartOptions({
    */
   secondAttempt?: { value: string | null; onChange: (value: string | null) => void; suggestions?: readonly ProviderModel[] };
   /**
-   * Whether the task's commands run in Copilot CLI's sandbox (ADR-181), which `workspace.yaml` decides, not a pill; shown
-   * only with `approvals`, for a task, since sessions never run in it.
+   * Whether the task's or repo session's commands run in Copilot CLI's sandbox (ADR-181), which `workspace.yaml` decides,
+   * not a pill; shown only with `approvals`, since only a start without approvals may run in it.
    */
   sandbox?: SandboxNote;
   disabled: boolean;
@@ -74,7 +76,7 @@ export function StartOptions({
             risky={approvals.value === "auto"}
             disabled={disabled}
             onClick={() => approvals.onChange(approvals.value === "auto" ? "ask" : "auto")}
-            tooltip="The agent runs every tool without asking you, for the whole task and every resume of it."
+            tooltip={`The agent runs every tool without asking you, for the whole ${approvals.place === "worktree" ? "task" : "session"} and every resume of it.`}
           >
             No approvals
           </Pill>
@@ -136,25 +138,47 @@ export function StartOptions({
           />
         )}
       </div>
-      {approvals?.value === "auto" && (
-        <p className="text-warning max-w-prose text-xs">
-          The agent runs commands, edits files and calls tools without asking you, also commands such as git push. Your deny rules still
-          refuse what they name, and Copilot CLI still asks before paths it sees outside the worktree and before URLs.
-        </p>
-      )}
-      {approvals && sandbox?.kind === "on" && (
-        <p className="text-muted-foreground max-w-prose text-xs">
-          Its commands run in Copilot CLI's sandbox: they can write only in the task's worktree and cannot see your other repos or
-          credential folders.
-        </p>
-      )}
-      {approvals && sandbox?.kind === "unavailable" && (
-        <p className="text-destructive max-w-prose text-xs">
-          This task should run in Copilot CLI's sandbox, which cannot run on this computer: {sandbox.problem}. Install it, or choose "No
-          task" in Settings › Agents › Sandbox.
-        </p>
-      )}
+      {approvals && <ApprovalsNotes approvals={approvals.value} place={approvals.place} sandbox={sandbox} />}
     </div>
+  );
+}
+
+/** Under the row: what no approvals means, and whether the commands run in Copilot CLI's sandbox (ADR-181). */
+function ApprovalsNotes({ approvals, place, sandbox }: { approvals: TaskApprovals; place: ApprovalsPlace; sandbox: SandboxNote }) {
+  return (
+    <>
+      {approvals === "auto" && <WithoutApprovals place={place} />}
+      {sandbox?.kind === "on" && (
+        <p className="text-muted-foreground max-w-prose text-xs">
+          Its commands run in Copilot CLI's sandbox: they can write only in the {place === "worktree" ? "task's worktree" : "repo"} and
+          cannot see your other repos or credential folders.
+        </p>
+      )}
+      {sandbox?.kind === "unavailable" && (
+        <p className="text-destructive max-w-prose text-xs">
+          This {place === "worktree" ? "task" : "session"} should run in Copilot CLI's sandbox, which cannot run on this computer:{" "}
+          {sandbox.problem}. Install it, or choose "No task" in Settings › Agents › Sandbox.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** What a start without approvals lets the agent do, and in a repo's working copy what guards it (ADR-308). */
+function WithoutApprovals({ place }: { place: ApprovalsPlace }) {
+  if (place === "worktree")
+    return (
+      <p className="text-warning max-w-prose text-xs">
+        The agent runs commands, edits files and calls tools without asking you, also commands such as git push. Your deny rules still
+        refuse what they name, and Copilot CLI still asks before paths it sees outside the worktree and before URLs.
+      </p>
+    );
+  return (
+    <p className="text-warning max-w-prose text-xs">
+      The agent runs commands, edits files and calls tools in your working copy without asking you. Before it starts, Trackwall saves every
+      file there as a checkpoint you can restore once the session has ended; git push, reset, clean, checkout, restore, switch, stash and
+      rebase are refused. Copilot CLI still asks before paths outside the repo and before URLs.
+    </p>
   );
 }
 

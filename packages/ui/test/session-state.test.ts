@@ -46,6 +46,7 @@ function session(id: string, state: Session["state"], run: Session["run"] = runn
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
   };
 }
 

@@ -14,6 +14,7 @@ const session: AgentSession = {
   modelInUse: "gpt-5.1",
   modelError: null,
   tokenBudget: null,
+  checkpoint: null,
   run: { kind: "running", runId: "run-1", startedAt: "2026-11-05T09:00:00.000Z", pid: 4242 },
   state: { state: "Input", source: "hook", confidence: "exact", at: "2026-11-05T09:20:00.000Z", reason: "agentStop" },
   windowTitle: null,

@@ -27,6 +27,7 @@ function session(id: string, repo: string, state: TaskState, more: Partial<Sessi
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
     ...more,
   };
 }

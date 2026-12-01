@@ -61,6 +61,7 @@ const ordersSession: Session = {
   modelInUse: null,
   modelError: null,
   tokenBudget: null,
+  checkpoint: null,
 };
 
 const billingTask: Task = {

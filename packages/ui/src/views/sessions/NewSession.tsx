@@ -24,6 +24,8 @@ import { changeStartedPartly } from "@/lib/change-start";
 import type { Connection } from "@/lib/connection";
 import { type JavaNavigationOffer, javaNavigationInChange, javaNavigationInView, javaNavigationOffer } from "@/lib/java-navigation";
 import {
+  approvalsPlace,
+  approvalsToSend,
   type ChangePartDraft,
   changeRequest,
   type FromItem,
@@ -120,6 +122,8 @@ export function NewSession({
   const trace = stackTraceToSend(stackTrace, stackTraceOpen);
   const sendsPlanFirst = planFirstToSend(planOffer, planFirst);
   const start = startWithOptions(typed, { planFirst: sendsPlanFirst, stackTrace: trace !== null });
+  const approvalsAt = approvalsPlace(start);
+  const sentApprovals = approvalsToSend(start, approvals);
   const second = useSecondAttempt(conn, model, onStarted, () => setPrompt(""));
   const createTask = useAction(
     (repo: string, prompt: string | null) =>
@@ -140,7 +144,7 @@ export function NewSession({
   );
   const startSession = useAction(
     (repo: string | null, prompt: string | undefined) =>
-      post(conn, agentsApi.start, { repo, prompt, model: model ?? null, javaNavigation, view: choice.view }),
+      post(conn, agentsApi.start, { repo, prompt, approvals: sentApprovals, model: model ?? null, javaNavigation, view: choice.view }),
     (session) => onStarted({ kind: "session", id: session.id }),
   );
   const pending = createTask.pending || startSession.pending || change.create.pending;
@@ -183,13 +187,13 @@ export function NewSession({
             worktree={
               repo === null || !form.sessions ? undefined : { value: choice.worktree, onChange: (worktree) => choose({ worktree }) }
             }
-            approvals={start.kind === "session" ? undefined : { value: approvals, onChange: setApprovals }}
+            approvals={approvalsAt === null ? undefined : { value: approvals, onChange: setApprovals, place: approvalsAt }}
             model={{ value: choice.model, onChange: (text: string) => choose({ model: text }), suggestions: providerModels }}
             javaNavigation={javaNavigationPill(java, choice.javaNavigation, (on) => choose({ javaNavigation: on }))}
             view={{ value: choice.view, onChange: (view: SessionView) => choose({ view }) }}
             planFirst={planFirstPill(planOffer, planFirst, setPlanFirst)}
             secondAttempt={secondAttemptPill(typed, second, providerModels)}
-            sandbox={sandboxNote(offers.sandbox, approvals)}
+            sandbox={sandboxNote(offers.sandbox, sentApprovals)}
             disabled={pending}
           />
           {/* Under the options, so that turning Own worktree on or off never moves the pill under the mouse. */}

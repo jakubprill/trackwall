@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { agentsApi, type Session } from "@trackwall/protocol";
 import {
+  approvalsPlace,
+  approvalsToSend,
   changeRequest,
   changeStart,
   firstListedRepo,
@@ -40,6 +42,7 @@ function session(id: string, over: Partial<Session>): Session {
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
     ...over,
   };
 }
@@ -263,5 +266,21 @@ describe("the stack trace of a new task (ADR-222)", () => {
     expect(stackTraceToSend(trace, false)).toBeNull();
     expect(stackTraceToSend("", true)).toBeNull();
     expect(stackTraceToSend(" \n\t ", true)).toBeNull();
+  });
+});
+
+describe("No approvals on the New session form (ADR-105, ADR-308)", () => {
+  test("a task runs without approvals in its own worktree, a repo session in the repo's working copy", () => {
+    expect(approvalsPlace(newSessionStart("shop", true, "fix the login"))).toBe("worktree");
+    expect(approvalsPlace(newSessionStart("shop", true, ""))).toBe("worktree");
+    expect(approvalsPlace(newSessionStart("shop", false, ""))).toBe("working copy");
+    expect(approvalsToSend(newSessionStart("shop", false, ""), "auto")).toBe("auto");
+  });
+
+  test("a free session always asks, so the pill is not offered and a choice made for a repo does not go with it", () => {
+    const free = newSessionStart(null, false, "look around");
+
+    expect(approvalsPlace(free)).toBeNull();
+    expect(approvalsToSend(free, "auto")).toBe("ask");
   });
 });

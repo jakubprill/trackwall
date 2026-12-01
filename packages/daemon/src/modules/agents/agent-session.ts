@@ -1,4 +1,8 @@
 import type { DialogAnswer, Session, SessionView } from "@trackwall/protocol";
+
+/** A session as it runs; the list adds what it started with (`ListedSessions`, ADR-308). */
+export type SessionRunView = Omit<Session, "checkpoint">;
+
 import type { CopilotHookOutput } from "./copilot-hook-output.ts";
 import type { CopilotHookRecord } from "./copilot-hook-record.ts";
 import type { CopyRequestSlot } from "./copy-request.ts";
@@ -22,7 +26,7 @@ export interface AgentSession {
   readonly copyRequest: CopyRequestSlot;
   /** Reads what the session did since the last call; returns whether it is alive. */
   tick(): boolean;
-  view(): Session | undefined;
+  view(): SessionRunView | undefined;
   /** The daemon's prompt for what waits unread goes to the agent as soon as it can take it (ADR-62, ADR-68). */
   askToRead(): "typed" | "queued";
   /** The user's Deliver now (ADR-159): the prompt is asked for again, even though nothing new arrived. */

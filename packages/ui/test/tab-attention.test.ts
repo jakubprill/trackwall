@@ -27,6 +27,7 @@ function session(id: string, state: TaskState | null, needsAttention: boolean, e
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
     ...extra,
   };
 }

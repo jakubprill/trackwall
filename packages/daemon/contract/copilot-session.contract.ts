@@ -1143,6 +1143,37 @@ describe("a task without approvals with the real Copilot CLI (ADR-105)", () => {
   });
 });
 
+describe("a repo session without approvals with the real Copilot CLI (ADR-308)", () => {
+  test("it runs a command without an approval request, Copilot CLI refuses git stash without asking, and once it has ended Restore checkpoint brings back a file it changed", async () => {
+    const { agents } = daemon.facade;
+    const repo = join(daemon.projects, "shop");
+    const readme = readFileSync(join(repo, "README.md"), "utf8");
+    model.reply(
+      (request) => shellCall(request, { bash: "echo changed > README.md", powershell: "Set-Content README.md changed" }),
+      (request) => shellCall(request, { bash: "git stash -u", powershell: "git stash -u" }),
+      { text: "Changed the README; stashing was refused." },
+    );
+    const started = await agents.start("shop", "change the README, then stash it", { approvals: "auto" });
+    try {
+      await endOfTurn(started.id);
+
+      // `git stash -u` would have put the change away and the README back.
+      expect(readFileSync(join(repo, "README.md"), "utf8")).not.toBe(readme);
+      expect(spawnSync("git", ["stash", "list"], { cwd: repo, encoding: "utf8" }).stdout).toBe("");
+      expect(hookRecords(daemon.home, started.id).map((r) => r.event)).not.toContain("notification");
+      expect(agents.session(started.id).dialog).toBeNull();
+      await agents.stop(started.id);
+
+      await agents.restoreCheckpoint(started.id);
+
+      expect(readFileSync(join(repo, "README.md"), "utf8")).toBe(readme);
+    } finally {
+      await agents.stop(started.id);
+      agents.dismiss(started.id);
+    }
+  });
+});
+
 /** The end of Copilot CLI's newest log in the daemon's `COPILOT_HOME`, for a failure the screen does not explain. */
 function copilotLogTail(): string {
   const logs = join(daemon.home, "copilot-home", "logs");

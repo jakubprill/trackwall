@@ -14,13 +14,13 @@ const ids = (entries: ReturnType<typeof whatsNewEntries>) => entries?.map((entry
 describe("What's new (ADR-296)", () => {
   test("after an update, a computer that never dismissed it lists every entry, newest first", () => {
     expect(ids(whatsNewEntries(null, false))).toEqual(WHATS_NEW.map((entry) => entry.id));
-    expect(ids(whatsNewEntries(null, false))?.[0]).toBe("empty-task");
+    expect(ids(whatsNewEntries(null, false))?.[0]).toBe("repo-session-no-approvals");
   });
 
   test("a computer that dismissed What's new lists only the entries a later update added", () => {
-    const dismissedBefore = new Set(WHATS_NEW.filter((entry) => entry.id !== "tests-tab").map((entry) => entry.id));
+    const dismissedBefore = new Set(WHATS_NEW.filter((entry) => entry.id !== "empty-task").map((entry) => entry.id));
 
-    expect(ids(whatsNewEntries(dismissedBefore, false))).toEqual(["tests-tab"]);
+    expect(ids(whatsNewEntries(dismissedBefore, false))).toEqual(["empty-task"]);
     expect(ids(whatsNewEntries(new Set(WHATS_NEW.map((entry) => entry.id)), false))).toEqual([]);
   });
 

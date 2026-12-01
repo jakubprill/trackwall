@@ -37,6 +37,7 @@ function session(id: string, profile: string | null, run: Session["run"] = runni
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
   };
 }
 

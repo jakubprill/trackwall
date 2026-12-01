@@ -66,6 +66,7 @@ function session(model: string | null, modelInUse: string | null): Session {
     modelInUse,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
   };
 }
 

@@ -10,7 +10,6 @@ import type {
   ReadRequest,
   ReadRequestHold,
   RunState,
-  Session,
   SessionEnvironment,
   TaskState,
   TaskStateChange,
@@ -35,7 +34,7 @@ import {
 import { attachmentLabel, checkAttachments, promptBlocks } from "./acp-prompt.ts";
 import { AcpSessionInfo, AGENT_MODE } from "./acp-session-info.ts";
 import { toolCallFiles, toolCallLines, toolCallPatch, workingDirectoryNames } from "./acp-tool-call.ts";
-import type { AgentSession } from "./agent-session.ts";
+import type { AgentSession, SessionRunView } from "./agent-session.ts";
 import { type CopilotHookOutput, situationOutput } from "./copilot-hook-output.ts";
 import type { CopilotHookRecord } from "./copilot-hook-record.ts";
 import type { CopilotUsageLog } from "./copilot-usage-log.ts";
@@ -452,7 +451,7 @@ export class AcpSession implements AgentSession {
     return false;
   }
 
-  view(): Session | undefined {
+  view(): SessionRunView | undefined {
     const run = this.#o.run();
     if (!run) return undefined;
     const running = run.kind === "running";

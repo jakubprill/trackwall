@@ -40,6 +40,7 @@ import {
   type SendMessageResult,
   type SendReviewResult,
   type Session,
+  type SessionCheckpoint,
   type SessionKnowledge,
   type SessionList,
   type SessionView,
@@ -96,6 +97,7 @@ import { modelArgs, modelOfArgs } from "./model-args.ts";
 import { proposedByOf, proposerExists, proposerKeyOf, proposerKind, proposerOf } from "./proposer.ts";
 import { readRequestPrompt } from "./read-request-prompt.ts";
 import { type RulesVcs, readRepoRules } from "./repo-rules.ts";
+import { type CheckpointVcs, RepoSessionGuards } from "./repo-session-approvals.ts";
 import {
   PLAIN_START,
   type ResumableSession,
@@ -160,6 +162,9 @@ export { TASK_ROUNDS_FILE } from "./task-rounds.ts";
 export const AGENT_QUEUES_FILE = "agent-queues.json";
 /** Where task worktrees went before ADR-84; tasks from then keep them there until they end. */
 export const LEGACY_WORKTREES_DIR = "worktrees";
+
+/** What the user starts a repo or free session with (`start`); the checkpoint is the daemon's (ADR-308). */
+type StartRequest = Partial<Omit<SessionStartOptions, "checkpoint">> & { view?: SessionView };
 
 /** What `#launchAs` adds to a start for a repo or free session (ADR-175); nothing for the supervisor. */
 interface LaunchWithOptions {
@@ -248,7 +253,7 @@ export interface AgentsDeps {
    * Task worktrees and branches (ADR-31), the round commits in them (ADR-168), the repo's rules at a task's base (ADR-234),
    * and the merge of a task's refresh from its base branch (ADR-245).
    */
-  vcs: TasksVcs & RoundsVcs & RulesVcs & RefreshVcs;
+  vcs: TasksVcs & RoundsVcs & RulesVcs & RefreshVcs & CheckpointVcs;
   /**
    * The daemon's state directory; sessions keep their files in `sessions/<session>/` and tasks their list in `tasks.json`
    * (worktrees saved before ADR-84 are in `worktrees/<repo>/`, newer ones in the task worktrees folder of `workspace`).
@@ -339,10 +344,18 @@ export class Agents {
   readonly #boardItems: TaskBoardItem;
   /** Where the daemon runs, for Copilot CLI's sandbox (ADR-219). */
   readonly #sandboxHost: SandboxHost;
+  /** The checkpoint, refused git commands and sandbox of a repo session without approvals (ADR-308). */
+  readonly #repoSessionGuards: RepoSessionGuards;
 
   constructor(deps: AgentsDeps) {
     this.#deps = deps;
     this.#sandboxHost = daemonSandboxHost(deps.inContainer);
+    this.#repoSessionGuards = new RepoSessionGuards({
+      vcs: deps.vcs,
+      repoPath: (repo) => deps.repos.repoPath(repo),
+      sandboxState: () => this.sandboxState(),
+      log: deps.log,
+    });
     this.#javaNavigation = new JavaNavigationServers({
       projectsDir: () => deps.repos.projectsDir(),
       settings: () => deps.repos.javaNavigation(),
@@ -402,7 +415,7 @@ export class Agents {
       // The item a task starts on is in progress from then (ADR-213); every way a task starts goes through here.
       onCreated: (task) => this.#boardItems.started(task),
       javaNavigation: this.#javaNavigation,
-      sandbox: async (approvals) => taskSandbox(await this.sandboxState(), approvals),
+      sandbox: async (approvals) => taskSandbox(await this.sandboxState(), approvals, "task"),
       sessions: {
         launch: (spec) => this.#launchTask(spec),
         of: (task) => this.#sessions.views().filter((s) => s.task === task),
@@ -526,19 +539,28 @@ export class Agents {
    * A repo session in the root of `repo`, or with `repo: null` a free session in the projects folder (ADR-100), with
    * `prompt` as its first message (`--interactive`) when there is one. In a terminal its id is also Copilot CLI's
    * session id, so a restart can resume it (ADR-95); in the conversation view Copilot CLI picks the conversation's id
-   * (ADR-107). It runs on `model` and, in a repo, with `javaNavigation` gets jdtls, on every start (ADR-175); it always
-   * asks for approvals, since nothing reviews what it changes in the working copy.
+   * (ADR-107). It runs on `model` and, in a repo, with `javaNavigation` gets jdtls, on every start (ADR-175). A repo
+   * session with `approvals: auto` runs without asking, after a checkpoint of the working copy (ADR-308).
    */
   async start(
     repo: string | null,
     prompt?: string,
-    { model = null, javaNavigation = false, view = "terminal" }: Partial<SessionStartOptions> & { view?: SessionView } = {},
+    { model = null, javaNavigation = false, approvals = "ask", view = "terminal" }: StartRequest = {},
   ): Promise<Session> {
     if (javaNavigation) this.#assertJavaNavigation(repo, view);
     const id = randomUUID();
     const cwd = repo === null ? await this.#deps.repos.projectsDir() : await this.#deps.repos.repoPath(repo);
     const place = { repo, supervisor: false, cwd, task: null };
-    const start = { model, javaNavigation };
+    const checkpoint = await this.#repoSessionGuards.firstStart(repo, id, approvals);
+    const start = { model, javaNavigation, approvals, checkpoint };
+    return this.#launchNew(id, prompt, view, place, start).catch((err: unknown) => {
+      this.#repoSessionGuards.forget(repo, id, start);
+      throw err;
+    });
+  }
+
+  /** `start`'s first launch, in either view. */
+  #launchNew(id: string, prompt: string | undefined, view: SessionView, place: SessionPlace, start: SessionStartOptions): Promise<Session> {
     if (view === "conversation") return this.#launchWithOptions({ view, id, load: undefined, firstMessage: prompt }, place, start);
     const args = [`--session-id=${id}`, ...(prompt === undefined ? [] : [`--interactive=${prompt}`])];
     const started = prompt !== undefined;
@@ -559,7 +581,7 @@ export class Agents {
    */
   async #launchWithOptions(spec: SessionLaunch, place: SessionPlace, start: SessionStartOptions): Promise<Session> {
     // Before the session's own arguments, as a task's (ADR-98).
-    const args = modelArgs(start.model);
+    const args = [...modelArgs(start.model), ...(await this.#repoSessionGuards.args(start))];
     // Only a hand-edited `resumable-sessions.json` gets here with Java navigation in the conversation view.
     if (spec.view === "conversation" && start.javaNavigation)
       this.#deps.log(`session ${spec.id} starts without Java navigation: it needs a terminal`);
@@ -1658,6 +1680,20 @@ export class Agents {
     return this.#sessions.view(session);
   }
 
+  /**
+   * Brings back the checkpoint of an ended repo session without approvals (ADR-308) into the repo's working copy,
+   * after keeping the working copy as it is in another checkpoint, which it returns.
+   */
+  async restoreCheckpoint(id: string): Promise<{ before: SessionCheckpoint }> {
+    const session = this.#sessions.get(id);
+    const { checkpoint } = this.#sessions.startOf(id);
+    if (checkpoint === null || session.repo === null) throw new DomainError("bad_request", "the session has no checkpoint");
+    // A restart stops the session before it starts again: between the two it has ended, but it is not over.
+    if (this.#restarting.has(id) || this.#deps.procs.state(sessionOwner(id))?.kind !== "exited")
+      throw new DomainError("bad_request", "the session is still running; stop it before restoring its checkpoint");
+    return { before: await this.#repoSessionGuards.restore(session.repo, id, checkpoint) };
+  }
+
   /** Closes an ended session: it disappears from the list, and its files from the state directory. The session's task stays. */
   dismiss(id: string): SessionList {
     this.#close(id);
@@ -1782,6 +1818,7 @@ export class Agents {
    * to reach, as when the user closes a session (ADR-115), and its jdtls index nobody to use (ADR-175).
    */
   async #forgetLeftMain({ session: id, supervisor, javaNavigation }: ResumableSession): Promise<void> {
+    // Its checkpoints stay in the repo (ADR-308): the agent may have changed files nobody can restore otherwise.
     this.#coordination.sessionClosed({ id, supervisor, task: null });
     if (javaNavigation) await this.#javaNavigation.remove(id, `session ${id}`);
   }
@@ -1800,7 +1837,8 @@ export class Agents {
       return started;
     }
     const cwd = repo === null ? await this.#deps.repos.projectsDir() : await this.#deps.repos.repoPath(repo);
-    const options = { model: model === undefined ? left.model : model, javaNavigation: left.javaNavigation };
+    const { javaNavigation, approvals, checkpoint } = left;
+    const options = { model: model === undefined ? left.model : model, javaNavigation, approvals, checkpoint };
     const started = await this.#launchWithOptions(spec, { repo, supervisor: false, cwd, task: null }, options);
     this.#askToReadLeft(left.session);
     return started;
@@ -1871,11 +1909,12 @@ export class Agents {
     if (this.#deps.procs.state(sessionOwner(id))?.kind !== "exited") {
       throw new DomainError("bad_request", "the session is still running; stop it before closing");
     }
-    const { javaNavigation } = this.#sessions.startOf(id);
+    const start = this.#sessions.startOf(id);
     this.#unlist(session);
     this.#coordination.sessionClosed(session);
-    // A repo session's jdtls index lasts while the session does (ADR-175).
-    if (javaNavigation) void this.#javaNavigation.remove(id, `session ${id}`);
+    // A repo session's jdtls index lasts while the session does (ADR-175), and so do its checkpoints (ADR-308).
+    if (start.javaNavigation) void this.#javaNavigation.remove(id, `session ${id}`);
+    this.#repoSessionGuards.forget(session.repo, id, start);
   }
 
   /** The session leaves the list with its files; what waits for it in the coordination stays for whoever comes under its id. */

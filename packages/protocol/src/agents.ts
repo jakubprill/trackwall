@@ -497,6 +497,17 @@ export const SessionTokenBudget = z.object({
 });
 export type SessionTokenBudget = z.infer<typeof SessionTokenBudget>;
 
+/**
+ * A checkpoint of a repo's working copy (ADR-308): every file as it was, tracked and untracked but not ignored, kept as a
+ * commit under `refs/trackwall/checkpoints/` in the repo, so files changed without approvals can be brought back.
+ */
+export const SessionCheckpoint = z.object({
+  commit: CommitHash,
+  /** ISO 8601. */
+  takenAt: z.iso.datetime(),
+});
+export type SessionCheckpoint = z.infer<typeof SessionCheckpoint>;
+
 export const Session = z.object({
   id: SessionId,
   /**
@@ -561,6 +572,11 @@ export const Session = z.object({
   modelError: z.string().nullable(),
   /** A task session's token budget (ADR-237); `null` for a session without a task, or a task started without a budget. */
   tokenBudget: SessionTokenBudget.nullable(),
+  /**
+   * A repo session the user started without approvals (ADR-308): the checkpoint of the repo's working copy taken before
+   * its first start, which "Restore checkpoint" brings back. `null` for every session that asks, which is every other one.
+   */
+  checkpoint: SessionCheckpoint.nullable(),
 });
 export type Session = z.infer<typeof Session>;
 
@@ -1120,7 +1136,9 @@ export const agentsApi = {
    * projects folder (ADR-100); with `prompt` as its first message, so it works from the start. Like a task's, it runs
    * on `model` (Copilot CLI's default when `null`, ADR-98) and shows in `view` (ADR-137), and in a repo with
    * `javaNavigation` it gets the Java language server (ADR-99), which needs a repo and a terminal (`bad_request`),
-   * on every start and restart (ADR-175). It always asks for approvals: only a task in its own worktree runs without.
+   * on every start and restart (ADR-175). A repo session with `approvals: auto` runs without asking (ADR-308): the
+   * daemon first takes a checkpoint of the working copy, refuses git commands that would throw work away or push it, and
+   * runs it in Copilot CLI's sandbox where `sandbox` says so; a free session always asks (`bad_request`).
    */
   start: endpoint(
     "start",
@@ -1128,6 +1146,7 @@ export const agentsApi = {
       .object({
         repo: RepoId.nullable(),
         prompt: TaskPrompt.optional(),
+        approvals: TaskApprovals.default("ask"),
         model: TaskModel.nullable().default(null),
         javaNavigation: z.boolean().default(false),
         view: SessionView.default("terminal"),
@@ -1201,6 +1220,13 @@ export const agentsApi = {
   alwaysAllowDialog: endpoint("always-allow-dialog", SessionRequest.extend({ dialog: z.string().min(1).max(64) }), Session),
   /** Removes an ended session from the list; a running one cannot be closed without stopping it. */
   dismiss: endpoint("dismiss", SessionRequest, SessionList),
+  /**
+   * Brings back the files of a repo session's checkpoint (ADR-308) into the repo's working copy once the session has
+   * ended (`bad_request` while it runs, or for a session without one): first the working copy as it is now becomes
+   * another checkpoint, which the answer names, so the restore loses nothing; files the checkpoint does not have stay,
+   * and commits and the branch stay as they are.
+   */
+  restoreCheckpoint: endpoint("restore-checkpoint", SessionRequest, z.object({ before: SessionCheckpoint }).strict()),
   /** What the New session form can offer before a start: whether Java navigation (ADR-99) is set up. */
   startOptions: endpoint("start-options", z.object({}).strict(), StartOptions),
   /**

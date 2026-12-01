@@ -13,6 +13,8 @@ const MAIN = {
   view: "terminal" as const,
   model: "claude-opus-5.5",
   javaNavigation: true,
+  approvals: "ask" as const,
+  checkpoint: null,
 };
 const SUPERVISOR = {
   session: "0b6c9e1a-7d2f-4c3b-8e5a-9f1d2c3b4a5e",
@@ -23,6 +25,8 @@ const SUPERVISOR = {
   view: "terminal" as const,
   model: null,
   javaNavigation: false,
+  approvals: "ask" as const,
+  checkpoint: null,
 };
 
 function newPath(): string {
@@ -149,5 +153,35 @@ describe("how a start goes on with a session's conversation", () => {
     writeFileSync(path, JSON.stringify({ sessions: [older] }));
 
     expect(new ResumableSessions(path, () => {}).read()).toEqual([{ ...MAIN, model: null, javaNavigation: false }]);
+  });
+
+  test("a file of a Trackwall before repo sessions without approvals resumes its sessions asking for them (ADR-308)", () => {
+    const path = newPath();
+    const { approvals: _, checkpoint: __, ...older } = MAIN;
+    writeFileSync(path, JSON.stringify({ sessions: [older] }));
+
+    expect(new ResumableSessions(path, () => {}).read()).toEqual([MAIN]);
+  });
+
+  test("a repo session without approvals resumes with its checkpoint", () => {
+    const path = newPath();
+    const checkpoint = { commit: "a".repeat(40), takenAt: "2026-12-01T09:00:00.000Z" };
+    const auto = { ...MAIN, approvals: "auto" as const, checkpoint };
+    new ResumableSessions(path, () => {}).follow([auto]);
+
+    expect(new ResumableSessions(path, () => {}).read()).toEqual([auto]);
+  });
+
+  test("no approvals without a checkpoint, or for the supervisor, breaks the file, so a hand edit never starts one unguarded (ADR-308)", () => {
+    const checkpoint = { commit: "a".repeat(40), takenAt: "2026-12-01T09:00:00.000Z" };
+    for (const row of [
+      { ...MAIN, approvals: "auto" },
+      { ...SUPERVISOR, approvals: "auto", checkpoint },
+    ]) {
+      const path = newPath();
+      writeFileSync(path, JSON.stringify({ sessions: [row] }));
+
+      expect(new ResumableSessions(path, () => {}).read()).toEqual([]);
+    }
   });
 });
