@@ -21,6 +21,14 @@ export function trackwallLink(kind: TrackwallLinkKind, id: string): string {
 }
 
 /**
+ * A Markdown link with `text` that opens the target in Trackwall, for an agent to put in its answer as it is. The
+ * brackets and backslashes of the text are escaped, so a title with `]` still ends where it should.
+ */
+export function trackwallMarkdownLink(kind: TrackwallLinkKind, id: string, text: string): string {
+  return `[${text.replace(/[\\[\]]/g, "\\$&")}](${trackwallLink(kind, id)})`;
+}
+
+/**
  * What looks like a link in running text, for finding links in an agent's answer (a terminal row, Markdown); only
  * `parseTrackwallLink` says whether it is one. A candidate is a whole word: nothing that continues an address stands
  * right before or after it, so `trackwall://repo/orders/main` or `…/orders?run=1` is no candidate rather than a shorter

@@ -58,6 +58,15 @@ export type GetItemResult = z.infer<typeof GetItemResult>;
 export const BoardItemResult = z.object({ item: BoardItem });
 export type BoardItemResult = z.infer<typeof BoardItemResult>;
 
+/**
+ * The asked item, and a link to it ready for the agent's answer: a model may answer without the link the tool's
+ * description asks for, so the result carries it whole (ADR-306), and the session shows the question either way.
+ */
+export const AskToCloseItemResult = BoardItemResult.extend({
+  link: z.string().describe("the item as a Markdown link that opens it in Trackwall's Plan; put it in your answer as it is"),
+});
+export type AskToCloseItemResult = z.infer<typeof AskToCloseItemResult>;
+
 export const boardMcpTools = {
   listItems: {
     name: LIST_ITEMS,
@@ -148,14 +157,15 @@ export const boardMcpTools = {
       "per item, also for an item under another one. It only asks: the item stays where it is until the user presses " +
       "Close item in Trackwall, which moves it to done, or Keep open, which takes the question back; asking again replaces " +
       "your earlier reason. Give in reason what was done and where (a merge, a task, a commit), so the user can decide " +
-      `without you. Projects, and items already done or dropped, are refused. Then name each item in your answer as a link, ` +
-      `${trackwallLink("item", "<item id>")} with its title, which opens it in Trackwall's Plan; read get_item later to see the answer.`,
+      `without you. Projects, and items already done or dropped, are refused. Then name each item in your answer with the ` +
+      `link the result gives (${trackwallLink("item", "<item id>")} with its title), which opens it in Trackwall's Plan; ` +
+      "read get_item later to see the answer.",
     args: z
       .object({
         item: ItemArg,
         reason: visibleText(ItemCloseReason).describe("why its work is done, e.g. Merged in task Cache prices; tests pass"),
       })
       .strict(),
-    result: BoardItemResult,
+    result: AskToCloseItemResult,
   },
 } satisfies Record<string, McpTool>;

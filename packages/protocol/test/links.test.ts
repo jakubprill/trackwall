@@ -1,11 +1,16 @@
 import { expect, test } from "bun:test";
-import { parseTrackwallLink, trackwallLink, trackwallLinkCandidates } from "../src/links.ts";
+import { parseTrackwallLink, trackwallLink, trackwallLinkCandidates, trackwallMarkdownLink } from "../src/links.ts";
 
 const ID = "0b7e3a52-5c1f-4c55-9a4e-2f1d7c3b9e10";
 
 test("a link names the kind and the id after the trackwall scheme", () => {
   expect(trackwallLink("repo", "orders-api")).toBe("trackwall://repo/orders-api");
   expect(trackwallLink("task", ID)).toBe(`trackwall://task/${ID}`);
+});
+
+test("a Markdown link carries the text with its brackets and backslashes escaped, so it ends where the title does", () => {
+  expect(trackwallMarkdownLink("item", ID, "Cache product prices")).toBe(`[Cache product prices](trackwall://item/${ID})`);
+  expect(trackwallMarkdownLink("item", ID, "Show [beta] \\ prices")).toBe(`[Show \\[beta\\] \\\\ prices](trackwall://item/${ID})`);
 });
 
 test("a link to a repo, a session or a task parses to what it shows", () => {

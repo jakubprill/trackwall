@@ -10,6 +10,7 @@ import {
   type BoardItemChange,
   type BoardItemKind,
   type BoardProblem,
+  type CloseRequest,
   childrenOf,
   isClosedColumn,
   type TaskWorkColumn,
@@ -144,13 +145,13 @@ export class Board {
    * An agent asks the user to close an item (ADR-306): the request waits on the item, replacing an earlier one, and the
    * item stays where it is. A project, and an item already done or dropped, are refused.
    */
-  requestClose(id: string, reason: string, task: string | null): Promise<BoardItem> {
+  requestClose(id: string, reason: string, asker: Pick<CloseRequest, "task" | "session">): Promise<BoardItem> {
     return this.#write(async (items, dir) => {
       const current = found(items, id);
       if (current.kind === "project") throw new DomainError("bad_request", "an agent asks to close items, not projects; ask the user");
       if (isClosedColumn(current.column)) throw new DomainError("bad_request", `item ${id} is already ${current.column}`);
       const updatedAt = nextUpdatedAt(current);
-      const item: BoardItem = { ...current, closeRequest: { reason, task, at: updatedAt }, updatedAt };
+      const item: BoardItem = { ...current, closeRequest: { reason, ...asker, at: updatedAt }, updatedAt };
       save(dir, item);
       return item;
     });

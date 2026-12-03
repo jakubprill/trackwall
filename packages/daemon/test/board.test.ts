@@ -6,6 +6,8 @@ import { Board, MAX_BOARD_ITEMS } from "../src/modules/board/board.ts";
 import { writeItemFile } from "../src/modules/board/board-file.ts";
 
 const USER = { kind: "user" } as const;
+/** An agent outside Trackwall asks: no task and no session. */
+const OUTSIDE = { task: null, session: null };
 
 function board(): { board: Board; folder: string } {
   const projects = mkdtempSync(join(tmpdir(), "trackwall-board-"));
@@ -139,20 +141,23 @@ describe("the board (ADR-133)", () => {
     const done = await b.create({ ...NEW, kind: "item", title: "Address form", column: "done" }, USER);
     expect(readFileSync(join(folder, `${item.id}.md`), "utf8")).not.toContain("closeRequest");
 
-    const asked = await b.requestClose(item.id, "merged, review passed", null);
-    expect(asked).toMatchObject({ column: "review", closeRequest: { reason: "merged, review passed", task: null } });
+    const asked = await b.requestClose(item.id, "merged, review passed", OUTSIDE);
+    expect(asked).toMatchObject({ column: "review", closeRequest: { reason: "merged, review passed", task: null, session: null } });
     expect((await b.item(item.id)).closeRequest).toEqual(asked.closeRequest);
-    await expect(b.requestClose(project.id, "all done", null)).rejects.toThrow("an agent asks to close items, not projects");
-    await expect(b.requestClose(done.id, "all done", null)).rejects.toThrow(`item ${done.id} is already done`);
+    await expect(b.requestClose(project.id, "all done", OUTSIDE)).rejects.toThrow("an agent asks to close items, not projects");
+    await expect(b.requestClose(done.id, "all done", OUTSIDE)).rejects.toThrow(`item ${done.id} is already done`);
     await expect(b.answerCloseRequest(other.id, "2026-11-30T10:00:00.000Z", true)).rejects.toThrow("no agent asks to close it");
 
     const at = asked.closeRequest?.at ?? "";
     expect(await b.answerCloseRequest(item.id, at, true)).toMatchObject({ column: "done", closeRequest: null });
 
-    const kept = await b.requestClose(other.id, "nothing left", "6f1c0a52-5c1f-4c55-9a4e-2f1d7c3b9e10");
+    const kept = await b.requestClose(other.id, "nothing left", {
+      task: "6f1c0a52-5c1f-4c55-9a4e-2f1d7c3b9e10",
+      session: "0b7e3f4a-2d6c-4e8b-9a1f-5c3d2e1b0a99",
+    });
     expect(await b.answerCloseRequest(other.id, kept.closeRequest?.at ?? "", false)).toMatchObject({ column: "ready", closeRequest: null });
 
-    await b.requestClose(other.id, "nothing left", null);
+    await b.requestClose(other.id, "nothing left", OUTSIDE);
     expect(await b.update(other.id, { column: "dropped" })).toMatchObject({ column: "dropped", closeRequest: null });
   });
 

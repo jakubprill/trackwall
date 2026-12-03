@@ -16,6 +16,14 @@ export function itemsAskedToClose(items: readonly BoardItem[]): AskedItem[] {
   return items.flatMap((item) => askedItem(item) ?? []).sort((a, b) => a.closeRequest.at.localeCompare(b.closeRequest.at));
 }
 
+/**
+ * The items one session's agent asks to close, which the strip under that session shows: the user sees which items the
+ * agent means even when its answer names none (ADR-306).
+ */
+export function itemsAskedBySession(items: readonly BoardItem[], session: string): AskedItem[] {
+  return itemsAskedToClose(items).filter((item) => item.closeRequest.session === session);
+}
+
 /** Where an item lies, from its project down to its parent ("Checkout redesign › Pricing"), or "Inbox" for an idea. */
 export function itemPlace(items: readonly BoardItem[], item: BoardItem): string {
   const above = ancestorsOf(items, item);

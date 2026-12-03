@@ -3,7 +3,15 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Client } from "@modelcontextprotocol/client";
-import { agentsApi, BoardItemResult, boardApi, GetItemResult, ListItemsResult, ProposeTaskResult } from "@trackwall/protocol";
+import {
+  AskToCloseItemResult,
+  agentsApi,
+  BoardItemResult,
+  boardApi,
+  GetItemResult,
+  ListItemsResult,
+  ProposeTaskResult,
+} from "@trackwall/protocol";
 import { loopbackRequest } from "../src/infra/loopback.ts";
 import { viewer, waitFor } from "./support/agents.ts";
 import { connectHttpClient, connectSessionClient } from "./support/mcp-client.ts";
@@ -349,6 +357,20 @@ describe.skipIf(process.versions.bun === undefined)("the board over MCP (ADR-133
     expect((await daemon.facade.board.item(item.id)).closeRequest).toMatchObject({ task: task.id });
     await daemon.facade.agents.stop(session);
     await daemon.post(agentsApi.removeTask, { task: task.id, keepBranch: false, discardChanges: true });
+  }, 60_000);
+
+  test("ask_to_close_item hands back the item as a ready Markdown link and records the asking session, so the user can find the item without the agent's words", async () => {
+    const item = await daemon.post(boardApi.create, { kind: "item", title: "Show [beta] prices", column: "review" });
+    const repoSession = await daemon.post(agentsApi.start, { repo: "shop" });
+    await waitFor(daemon.facade.agents, repoSession.id, (s) => s.state !== null, "sessionStart");
+    const agent = await connectSessionClient(daemon.api.port, daemon.home, repoSession.id);
+    clients.push(agent);
+
+    const asked = AskToCloseItemResult.parse(await call(agent, "ask_to_close_item", { item: item.id, reason: "Merged; tests pass." }));
+
+    expect(asked.link).toBe(`[Show \\[beta\\] prices](trackwall://item/${item.id})`);
+    expect(asked.item.closeRequest).toMatchObject({ task: null, session: repoSession.id });
+    await daemon.facade.agents.stop(repoSession.id);
   }, 60_000);
 
   test("a task or a proposal for an item that is not on the board is refused before anything starts", async () => {

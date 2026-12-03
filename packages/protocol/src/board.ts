@@ -78,6 +78,11 @@ export const CloseRequest = z.object({
   reason: ItemCloseReason,
   /** The task whose agent asks; `null` for any other session or an agent outside Trackwall. A plain UUID, like `BoardItemAuthor`'s. */
   task: z.uuid().nullable(),
+  /**
+   * The session whose agent asks, which shows the question under its header (ADR-306); `null` for an agent outside
+   * Trackwall and for a question asked before 0.5.35. A plain UUID, like `task`.
+   */
+  session: z.uuid().nullable().default(null),
   /** ISO 8601; also the version the user's answer names, so an answer to an older question is refused. */
   at: z.string(),
 });
