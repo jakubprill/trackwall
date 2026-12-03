@@ -70,6 +70,7 @@ function view(id: string, taskId: string | null, state: TaskState | null, run: S
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
   };
 }
 

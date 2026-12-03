@@ -5,7 +5,6 @@ import {
   type ReadRequest,
   type ReadRequestHold,
   type RunState,
-  type Session,
   type SessionEnvironment,
   type TaskState,
   type TaskStateChange,
@@ -13,7 +12,7 @@ import {
 } from "@trackwall/protocol";
 import { DomainError } from "../../infra/errors.ts";
 import { type ScreenViewer, TerminalScreen } from "../../infra/terminal-screen.ts";
-import type { AgentSession } from "./agent-session.ts";
+import type { AgentSession, SessionRunView } from "./agent-session.ts";
 import { approvalWithin, withAlwaysAllow, yesOption } from "./copilot-always-allow.ts";
 import { type CopilotHookOutput, hookOutputFor, situationOutput } from "./copilot-hook-output.ts";
 import type { CopilotHookEvent, CopilotHookRecord } from "./copilot-hook-record.ts";
@@ -523,7 +522,7 @@ export class LiveSession implements AgentSession {
     return false;
   }
 
-  view(): Session | undefined {
+  view(): SessionRunView | undefined {
     const run = this.#run();
     if (!run) return undefined;
     return {

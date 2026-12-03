@@ -136,6 +136,7 @@ function session(fields: Partial<Session>): Session {
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
     ...fields,
   };
 }

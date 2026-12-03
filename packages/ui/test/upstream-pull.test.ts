@@ -142,6 +142,7 @@ describe("what works in the repo folder itself", () => {
       modelInUse: null,
       modelError: null,
       tokenBudget: null,
+      checkpoint: null,
       ...more,
     };
   }

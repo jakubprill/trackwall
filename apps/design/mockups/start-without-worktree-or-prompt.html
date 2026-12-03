@@ -106,7 +106,7 @@ aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .before .old span { display: block; height: 8px; border-radius: 3px; background: var(--fill); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
-<div class="frames" style="margin-bottom:20px"><div style="grid-column:1/-1"><div class="label">Mockup · 2026-12-01 · ADR-307</div><h1>A task without a prompt, a session without approvals</h1><p class="lede">B (an empty task) is built. A (No approvals in a repo session, with a checkpoint and git commands that still ask) is chosen and comes next.</p></div></div>
+<div class="frames" style="margin-bottom:20px"><div style="grid-column:1/-1"><div class="label">Mockup · 2026-12-01 · ADR-307</div><h1>A task without a prompt, a session without approvals</h1><p class="lede">Both are built: B (an empty task, ADR-307) and A (No approvals in a repo session, with a checkpoint and refused git commands, ADR-308). Copilot CLI cannot ask for a command under --allow-all-tools, so the git commands are refused, not asked.</p></div></div>
 <style>
 .frames { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
 .frame { display: flex; flex-direction: column; gap: 10px; }
@@ -163,7 +163,7 @@ textarea.empty::placeholder { color: var(--muted-foreground); opacity: .8; }
       The agent changes your working copy on branch <b>feature/delivery-date</b> (3 uncommitted files) without asking.
       <ul class="guards" style="margin-top:6px">
         <li><b>Checkpoint</b>: your uncommitted changes are saved first; “Restore checkpoint” on the session brings them back.</li>
-        <li><b>Still asks</b> before <code>git push</code>, <code>git reset --hard</code>, <code>git clean</code>, <code>git checkout --</code> and paths outside the repo.</li>
+        <li><b>Refused</b>: <code>git push</code>, <code>reset</code>, <code>clean</code>, <code>checkout</code>, <code>restore</code>, <code>switch</code>, <code>stash</code> and <code>rebase</code>; Copilot CLI still asks before paths outside the repo.</li>
         <li><b>Sandbox</b> as for tasks (on Linux by default).</li>
       </ul>
     </div>

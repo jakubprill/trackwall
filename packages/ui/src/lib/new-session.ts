@@ -5,6 +5,7 @@ import {
   DEFAULT_CHANGE_SESSIONS,
   isFreeSession,
   type Session,
+  type TaskApprovals,
 } from "@trackwall/protocol";
 import { isLive } from "./session-state.ts";
 
@@ -189,4 +190,20 @@ export function offersStackTrace(start: NewSessionStart): boolean {
  */
 export function stackTraceToSend(text: string, open: boolean): string | null {
   return !open || text.trim() === "" ? null : text;
+}
+
+/**
+ * Where a start without approvals would run (ADR-105, ADR-308): a task or change in its own worktree, a repo session in
+ * the repo's working copy, guarded by a checkpoint; `null` for a free session, which always asks.
+ */
+export function approvalsPlace(start: NewSessionStart): ApprovalsPlace | null {
+  if (start.kind !== "session") return "worktree";
+  return start.repo === null ? null : "working copy";
+}
+
+export type ApprovalsPlace = "worktree" | "working copy";
+
+/** The approvals mode a start sends: the pill's where the form offers it, asking otherwise, so a choice never goes along unseen. */
+export function approvalsToSend(start: NewSessionStart, chosen: TaskApprovals): TaskApprovals {
+  return approvalsPlace(start) === null ? "ask" : chosen;
 }

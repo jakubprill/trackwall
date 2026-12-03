@@ -50,6 +50,7 @@ const working: Session = {
   modelInUse: null,
   modelError: null,
   tokenBudget: null,
+  checkpoint: null,
 };
 
 describe("what wait_for_session sees of a session", () => {

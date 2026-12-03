@@ -1,4 +1,4 @@
-import { RepoId, SessionView, TaskId, TaskModel } from "@trackwall/protocol";
+import { RepoId, SessionCheckpoint, SessionView, TaskApprovals, TaskId, TaskModel } from "@trackwall/protocol";
 import { z } from "zod";
 import { FollowedStateFile, stateFormat } from "../../infra/state-file.ts";
 import { ConversationId } from "./acp-messages.ts";
@@ -37,20 +37,48 @@ export const ResumableSession = z.preprocess(
       model: TaskModel.nullable().default(null),
       /** A repo session's Java navigation (ADR-175); a task's is the task's. */
       javaNavigation: z.boolean().default(false),
+      /** A repo session's approvals mode (ADR-308); a task's is the task's. A file of a Trackwall before it has only `ask`. */
+      approvals: TaskApprovals.default("ask"),
+      /** The checkpoint of the repo's working copy a repo session without approvals took before its first start (ADR-308). */
+      checkpoint: SessionCheckpoint.nullable().default(null),
+      /**
+       * A sandboxed repo session's run settings of its repo at its first start (ADR-308, as a sandboxed task's in
+       * `tasks.json`, ADR-181 addendum): git in the repo runs only while they match, so a hook or a filter the agent
+       * wrote into `.git` never runs outside the sandbox, a restore of the checkpoint included.
+       */
+      runSettings: z
+        .object({
+          digest: z.string().regex(/^[0-9a-f]{64}$/),
+          snapshot: z.record(z.string().max(4096), z.string().regex(/^[0-9a-f]{64}$/)).nullable(),
+        })
+        .nullable()
+        .default(null),
     })
     .refine((s) => !s.supervisor || (s.repo === null && s.task === null), "the supervisor has no repo and no task")
     // A hand edit must not start jdtls where no start could have (ADR-175): Java navigation needs a repo's build.
-    .refine((s) => !s.javaNavigation || (s.repo !== null && !s.supervisor), "Java navigation needs a session in a repo"),
+    .refine((s) => !s.javaNavigation || (s.repo !== null && !s.supervisor), "Java navigation needs a session in a repo")
+    // Nor start without approvals where nothing took a checkpoint (ADR-308).
+    .refine(
+      (s) => s.approvals === "ask" || (s.repo !== null && s.task === null && s.checkpoint !== null),
+      "no approvals needs a repo session with a checkpoint",
+    )
+    .refine((s) => s.runSettings === null || s.approvals === "auto", "only a repo session without approvals keeps run settings"),
 );
 export type ResumableSession = z.infer<typeof ResumableSession>;
 
 /**
- * What a repo or free session (a session the user starts without a task) started with that each of its starts repeats, the first, a restart and a daemon restart
- * (ADR-175): its model and, in a repo, Java navigation. A task's sessions take both from the task, the supervisor has
- * neither.
+ * What a repo or free session (a session the user starts without a task) started with that each of its starts repeats,
+ * the first, a restart and a daemon restart (ADR-175): its model and, in a repo, Java navigation, and its approvals mode
+ * with the checkpoint and the run settings taken for it (ADR-308). A task's sessions take them from the task, the supervisor has none.
  */
-export type SessionStartOptions = Pick<ResumableSession, "model" | "javaNavigation">;
-export const PLAIN_START: SessionStartOptions = { model: null, javaNavigation: false };
+export type SessionStartOptions = Pick<ResumableSession, "model" | "javaNavigation" | "approvals" | "checkpoint" | "runSettings">;
+export const PLAIN_START: SessionStartOptions = {
+  model: null,
+  javaNavigation: false,
+  approvals: "ask",
+  checkpoint: null,
+  runSettings: null,
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

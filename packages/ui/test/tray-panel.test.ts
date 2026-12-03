@@ -27,6 +27,7 @@ function session(id: string, needsAttention: boolean, dialog: Session["dialog"] 
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
   };
 }
 

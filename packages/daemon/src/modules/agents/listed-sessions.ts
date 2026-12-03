@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { isSupervisor, type RunState, type Session } from "@trackwall/protocol";
 import { DomainError } from "../../infra/errors.ts";
-import type { AgentSession } from "./agent-session.ts";
+import type { AgentSession, SessionRunView } from "./agent-session.ts";
 import { LAST_SUPERVISOR_FILE, type LastSupervisor, type LastSupervisorFile } from "./last-supervisor.ts";
 import { PLAIN_START, type ResumableSession, type ResumableSessions, type SessionStartOptions } from "./resumable-sessions.ts";
 import type { SessionMiseEnv, SessionMiseLaunch } from "./session-env.ts";
@@ -38,7 +38,7 @@ export class ListedSessions {
   readonly #sessions = new Map<string, AgentSession>();
   /** The environment each listed session started with, to tell when mise would give it another one (ADR-119). */
   readonly #environments = new SessionEnvironments();
-  /** The model and Java navigation of each listed repo or free session, which its restart repeats (ADR-175). */
+  /** What each listed repo or free session started with, which its restart repeats (ADR-175, ADR-308). */
   readonly #starts = new Map<string, SessionStartOptions>();
   #timer: NodeJS.Timeout | undefined;
 
@@ -111,7 +111,7 @@ export class ListedSessions {
    */
   viewsWithoutCycle(): Session[] {
     return this.#all()
-      .flatMap((s) => s.view() ?? [])
+      .flatMap((s) => this.#withStart(s, s.view()) ?? [])
       .reverse();
   }
 
@@ -172,7 +172,12 @@ export class ListedSessions {
   /** The session's state after reading new hook records and the end of the process. */
   #fresh(session: AgentSession): Session | undefined {
     session.tick();
-    return session.view();
+    return this.#withStart(session, session.view());
+  }
+
+  /** The view with what the session started with that the user sees: its checkpoint (ADR-308). */
+  #withStart(session: AgentSession, view: SessionRunView | undefined): Session | undefined {
+    return view && { ...view, checkpoint: this.startOf(session.id).checkpoint };
   }
 
   #tick(): void {

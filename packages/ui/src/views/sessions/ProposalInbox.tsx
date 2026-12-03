@@ -240,7 +240,11 @@ export function ProposalInbox({
                       />
                       <StartOptions
                         subject={p.title}
-                        approvals={{ value: approvalsOf(p), onChange: (value) => setApprovals(new Map(approvals).set(p.id, value)) }}
+                        approvals={{
+                          value: approvalsOf(p),
+                          onChange: (value) => setApprovals(new Map(approvals).set(p.id, value)),
+                          place: "worktree",
+                        }}
                         sandbox={sandboxNote(sandbox, approvalsOf(p))}
                         model={{
                           value: modelTextOf(p),

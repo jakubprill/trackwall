@@ -26,6 +26,7 @@ function session(fields: Partial<Session> & Pick<Session, "id">): Session {
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
     ...fields,
   };
 }

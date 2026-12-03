@@ -453,6 +453,10 @@ A process group from `runtime.json` that the daemon no longer supervises (for ex
 The work of one agent on one repo: a prompt, a worktree, a `trackwall/<slug>` branch (or one under the task branch prefix) from the default branch, sessions and a summary. Today (ADR-31) the Sessions view creates it from the form or from an approved task proposal (ADR-39), it is stored in `tasks.json`, and the task session can be stopped and resumed. A task does not point to a session; the session has `Session.task`. In code and the API `task` always means a task.
 _Avoid_: job; a bare *task* always means a task, a mise task is always a *mise task*
 
+**Checkpoint** (`SessionCheckpoint`, `Session.checkpoint`, `takeCheckpoint` in `vcs/checkpoint.ts`, `restore-checkpoint`; "Restore checkpoint" in the UI):
+Every file of a repo's working copy, tracked and untracked but not ignored, kept as a commit under `refs/trackwall/checkpoints/<session>/` before a repo session without approvals starts (ADR-308), so the user can bring the files back once the session has ended. Restoring keeps the working copy as it was in another checkpoint first.
+_Avoid_: snapshot (that is a container's, ADR-226), backup (that is the work backup), stash
+
 **Empty task** (`isEmptyTask`, `EMPTY_TASK_PROMPT`, `EMPTY_TASK_NAME`, `prompt: null` of `create-task`; "Open empty task" in the UI):
 A task the user opened without a prompt, to write what they want in its session (ADR-307). It has its worktree and branch (`trackwall/task-<id>`) from the start; the first message the user sends its session becomes its prompt, and until then it is named "New task: waiting for your first message".
 _Avoid_: blank task, draft task, untitled task
@@ -533,7 +537,7 @@ _Avoid_: session error (Copilot CLI's event covers more than the model), failure
 A task whose agent starts in Copilot CLI's Plan mode, where it writes a plan and changes no files, until the user approves the plan in Trackwall; then it works in Agent mode (ADR-229). Only for a task on its own in the conversation view. Not to be confused with the "Plan" view of the **Board**.
 
 **Task approvals** (`Task.approvals`, `TaskProposal.approvals`, `TaskApprovals`: `ask` | `auto`; "No approvals" on the start pill and on the task):
-Whether a task's agent asks the user before tools: `ask` (the default) as every session does, `auto` runs every tool without asking (`--allow-all-tools`) on every start and resume, deny rules still refusing. Only for a task in its own worktree; the user turns on the "No approvals" pill when starting the task, and a proposer may suggest it on a proposal (ADR-105).
+Whether a task's agent asks the user before tools: `ask` (the default) as every session does, `auto` runs every tool without asking (`--allow-all-tools`) on every start and resume, deny rules still refusing. For a task in its own worktree, where the user turns on the "No approvals" pill when starting the task and a proposer may suggest it on a proposal (ADR-105), and for a repo session, behind a checkpoint (ADR-308).
 _Avoid_: YOLO, autopilot (Copilot CLI's own modes, not what Trackwall passes), auto-approve
 
 **Sandbox** (`sandbox` in `workspace.yaml`, `SandboxSettings`, `Task.sandbox`, `SandboxState`, `copilot-sandbox.ts`; "Sandbox" on the task):
@@ -700,7 +704,7 @@ The view for a second monitor that shows every task, session and task proposal i
 _Avoid_: dashboard (that is Home), board (that is a project of Plan as columns), batch, epic
 
 **Repo session** (`start {repo}` without its own worktree, `kind: "repo"` of the session instructions, `SessionStartOptions`; in the UI a session of a repo without "Own worktree"):
-A Trackwall session in the root of one repo, the user's own working copy, without a task (ADR-100, ADR-175): it has the model, the conversation view and Java navigation a task has, always asks before a tool, and has no review, Changes tab or Verify. Its instructions keep the checkout as it is unless the user asks, because the graph, the impact of every task's change and the repo's service read the branch checked out in the root. Like any session it can be a main session, when it proposes tasks.
+A Trackwall session in the root of one repo, the user's own working copy, without a task (ADR-100, ADR-175): it has the model, the conversation view and Java navigation a task has, asks before a tool unless the user started it with "No approvals" (then behind a checkpoint, ADR-308), and has no review, Changes tab or Verify. Its instructions keep the checkout as it is unless the user asks, because the graph, the impact of every task's change and the repo's service read the branch checked out in the root. Like any session it can be a main session, when it proposes tasks.
 _Avoid_: main session (that word names the role of commissioning work), root session
 
 **mise task**:

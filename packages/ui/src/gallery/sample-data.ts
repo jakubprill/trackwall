@@ -113,6 +113,7 @@ export function session(n: number, of: Partial<Session> = {}): Session {
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
     ...of,
   };
 }

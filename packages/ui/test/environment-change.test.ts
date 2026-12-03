@@ -27,6 +27,7 @@ function session(state: "Working" | "Input" | null, run: Session["run"] = runnin
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
   };
 }
 

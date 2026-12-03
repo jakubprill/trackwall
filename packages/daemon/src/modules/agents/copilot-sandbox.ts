@@ -227,15 +227,16 @@ export async function sandboxState(settings: SandboxSettings | null, env: NodeJS
 }
 
 /**
- * Whether a new task with approvals mode `approvals` runs in the sandbox; `bad_request` when it should and the sandbox
- * cannot run here, before its worktree exists, so that no such task runs without it.
+ * Whether a new task with approvals mode `approvals`, or a repo session without approvals (`subject: "session"`, ADR-308),
+ * runs in the sandbox; `bad_request` when it should and the sandbox cannot run here, before its worktree or checkpoint
+ * exists, so that no such task or session runs without it.
  */
-export function taskSandbox(state: SandboxState, approvals: TaskApprovals): boolean {
+export function taskSandbox(state: SandboxState, approvals: TaskApprovals, subject: "task" | "session"): boolean {
   if (!sandboxesTask(state.tasks, approvals)) return false;
   if (state.problem !== null)
     throw new DomainError(
       "bad_request",
-      `this task should run in Copilot CLI's sandbox (sandbox.tasks: ${state.tasks} in workspace.yaml), but ${state.problem}; install it, or choose "No task" in Settings › Agents › Sandbox`,
+      `this ${subject} should run in Copilot CLI's sandbox (sandbox.tasks: ${state.tasks} in workspace.yaml), but ${state.problem}; install it, or choose "No task" in Settings › Agents › Sandbox`,
     );
   return true;
 }

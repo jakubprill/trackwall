@@ -37,6 +37,7 @@ function session(state: TaskState | null, run: Session["run"] = running): Sessio
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
   };
 }
 

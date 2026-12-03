@@ -135,7 +135,7 @@ describe("which tasks run in the sandbox, with and without the key (ADR-181, ADR
       const env = { PATH: sandboxProgramsFolder() };
       const state = await sandboxState(null, env, host(false, refused));
       expect(state).toEqual({ tasks: "auto", problem: refused, chosen: false });
-      expect(() => taskSandbox(state, "auto")).toThrow(expect.objectContaining({ code: "bad_request" }));
+      expect(() => taskSandbox(state, "auto", "task")).toThrow(expect.objectContaining({ code: "bad_request" }));
     },
   );
 
@@ -146,7 +146,7 @@ describe("which tasks run in the sandbox, with and without the key (ADR-181, ADR
       const withSudo = await sandboxState(null, env, host(true, null, { uid: 1000, noNewPrivileges: false }));
       expect(withSudo).toMatchObject({ tasks: "off", chosen: false, problem: expect.stringContaining("--security-opt no-new-privileges") });
       const asRoot = await sandboxState({ tasks: "auto" }, env, host(true, null, { uid: 0, noNewPrivileges: true }));
-      expect(() => taskSandbox(asRoot, "auto")).toThrow(
+      expect(() => taskSandbox(asRoot, "auto", "task")).toThrow(
         expect.objectContaining({ message: expect.stringContaining("Trackwall runs as root in this container") }),
       );
     },
@@ -160,7 +160,7 @@ describe("which tasks run in the sandbox, with and without the key (ADR-181, ADR
       expect(await sandboxState(null, env, host(true, null, safe, noTun))).toEqual({ tasks: "off", problem: noTun, chosen: false });
       const state = await sandboxState(null, env, host(false, null, safe, noTun));
       expect(state).toEqual({ tasks: "auto", problem: noTun, chosen: false });
-      expect(() => taskSandbox(state, "auto")).toThrow(expect.objectContaining({ message: expect.stringContaining(noTun) }));
+      expect(() => taskSandbox(state, "auto", "task")).toThrow(expect.objectContaining({ message: expect.stringContaining(noTun) }));
     },
   );
 
@@ -185,14 +185,14 @@ describe("whether a new task runs in Copilot CLI's sandbox (ADR-181)", () => {
   const missing = "bubblewrap (bwrap), which Copilot CLI's sandbox runs on, is not in PATH";
 
   test("auto puts in it only the tasks without approvals, all every task, off none", () => {
-    expect(taskSandbox({ tasks: "auto", problem: null, chosen: true }, "auto")).toBe(true);
-    expect(taskSandbox({ tasks: "auto", problem: null, chosen: true }, "ask")).toBe(false);
-    expect(taskSandbox({ tasks: "all", problem: null, chosen: true }, "ask")).toBe(true);
-    expect(taskSandbox({ tasks: "off", problem: null, chosen: true }, "auto")).toBe(false);
+    expect(taskSandbox({ tasks: "auto", problem: null, chosen: true }, "auto", "task")).toBe(true);
+    expect(taskSandbox({ tasks: "auto", problem: null, chosen: true }, "ask", "task")).toBe(false);
+    expect(taskSandbox({ tasks: "all", problem: null, chosen: true }, "ask", "task")).toBe(true);
+    expect(taskSandbox({ tasks: "off", problem: null, chosen: true }, "auto", "task")).toBe(false);
   });
 
   test("a task that should run in it is refused where it cannot run, saying why and how to get out of it", () => {
-    expect(() => taskSandbox({ tasks: "auto", problem: missing, chosen: true }, "auto")).toThrow(
+    expect(() => taskSandbox({ tasks: "auto", problem: missing, chosen: true }, "auto", "task")).toThrow(
       expect.objectContaining({
         code: "bad_request",
         message: `this task should run in Copilot CLI's sandbox (sandbox.tasks: auto in workspace.yaml), but bubblewrap (bwrap), which Copilot CLI's sandbox runs on, is not in PATH; install it, or choose "No task" in Settings › Agents › Sandbox`,
@@ -201,7 +201,7 @@ describe("whether a new task runs in Copilot CLI's sandbox (ADR-181)", () => {
   });
 
   test("a task outside it starts also where the sandbox cannot run", () => {
-    expect(taskSandbox({ tasks: "auto", problem: missing, chosen: true }, "ask")).toBe(false);
+    expect(taskSandbox({ tasks: "auto", problem: missing, chosen: true }, "ask", "task")).toBe(false);
   });
 });
 

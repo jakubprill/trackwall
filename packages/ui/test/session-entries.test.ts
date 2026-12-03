@@ -38,6 +38,7 @@ function session(id: string, startedAt: string, task: string | null = null): Ses
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
   };
 }
 

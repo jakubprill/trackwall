@@ -30,6 +30,7 @@ function session(id: string, supervisor = false): Session {
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
   };
 }
 

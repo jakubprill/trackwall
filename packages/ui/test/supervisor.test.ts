@@ -38,6 +38,7 @@ function session(id: string, repo: string | null, run: Session["run"]["kind"] = 
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
   };
 }
 

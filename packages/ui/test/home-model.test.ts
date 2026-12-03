@@ -48,6 +48,7 @@ function session(id: string, repoId: string, over: Partial<Session> = {}): Sessi
     modelInUse: null,
     modelError: null,
     tokenBudget: null,
+    checkpoint: null,
     ...over,
   };
 }

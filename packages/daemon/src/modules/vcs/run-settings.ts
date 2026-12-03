@@ -60,7 +60,7 @@ export type ReadConfigFile = (file: string) => Promise<string>;
 export interface RunSettingsBaseline extends RunSettingsGuard {
   worktree: string;
   repoDir: string;
-  /** The task's branch, which a refusal names, so the user knows whose guard it is. */
+  /** The task's branch, or the repo session's name, which a refusal names, so the user knows whose guard it is. */
   branch: string;
 }
 
@@ -127,13 +127,20 @@ function inCheckout(path: string): boolean {
  * a free function every part of `vcs` calls.
  */
 let baselines: readonly RunSettingsBaseline[] = [];
+/** Each source's baselines: the sandboxed tasks', and the sandboxed repo sessions' (ADR-308). */
+const baselinesBySource = new Map<RunSettingsSource, readonly RunSettingsBaseline[]>();
 /** A repo root's git common directory as a comparison key: its `.git` is a folder the sandbox cannot replace. */
 const repoCommonDirs = new Map<string, Promise<string | null>>();
 /** The file identities of a common directory's run settings when they last matched a baseline. */
 const matched = new Map<string, string>();
 
-/** The baselines of the sandboxed tasks now listed (the tasks module sets them at every save of its list). */
-export function useRunSettingsBaselines(next: readonly RunSettingsBaseline[]): void {
+/** Who keeps a list of baselines: the tasks module at every save of its list, and the repo sessions without approvals. */
+export type RunSettingsSource = "tasks" | "repo sessions";
+
+/** The baselines `source` now has, next to the other source's. */
+export function useRunSettingsBaselines(source: RunSettingsSource, own: readonly RunSettingsBaseline[]): void {
+  baselinesBySource.set(source, own);
+  const next = [...baselinesBySource.values()].flat();
   const same =
     next.length === baselines.length &&
     next.every((b, i) => b.worktree === baselines[i]?.worktree && b.repoDir === baselines[i]?.repoDir && b.digest === baselines[i]?.digest);
