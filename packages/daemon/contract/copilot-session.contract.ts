@@ -740,6 +740,21 @@ describe("an agent task with the real Copilot CLI", () => {
     expect(first?.system).toContain(realpathSync.native(task.worktree));
   });
 
+  test("Copilot CLI titles the window with a task's prompt of several lines glued together, and the session's window title shows its lines apart", async () => {
+    const { agents } = daemon.facade;
+    model.reply({ text: "Starting on the merge request." });
+    const task = await agents.createTask("shop", "## Goal\nMR !51 (branch `origin/fix`)");
+    const session = taskSessionOf(task.id);
+    const window = viewer(agents, session);
+    const done = await endOfTurn(session);
+
+    const titles = new OscParser().feed(window.text()).flatMap((osc) => windowTitleFromOsc(osc, daemon.copilot) ?? []);
+    expect(titles).toContain("## GoalMR !51 (branch `origin/fix`) - GitHub Copilot");
+    expect(done.windowTitle).toBe("Goal · MR !51 (branch origin/fix) - GitHub Copilot");
+    window.attachment.detach();
+    await agents.stop(session);
+  });
+
   test("an empty task waits in its worktree without a prompt, and Copilot CLI sends the first message the user types as `prompt` of userPromptSubmitted, which becomes the task's prompt (ADR-307)", async () => {
     const { agents } = daemon.facade;
     const task = await agents.createTask("shop", EMPTY_TASK_PROMPT);

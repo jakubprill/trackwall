@@ -8,6 +8,7 @@ import { CopilotScreen } from "./copilot-screen.ts";
 import { FOLDER_TRUST_DIALOG, startDialogOnScreen } from "./copilot-start-dialog.ts";
 import { OscParser } from "./osc-parser.ts";
 import { type StateSignal, TaskStateTracker, type TaskStateTrackerOptions } from "./task-state-tracker.ts";
+import { readableWindowTitle } from "./window-title.ts";
 
 /**
  * The first `sessionStart` of a session with a prompt on its way (`--interactive`, or one the daemon typed): Copilot
@@ -130,6 +131,8 @@ export class CopilotSessionState {
    */
   #inPromptBox: boolean | undefined;
   #windowTitle: string | undefined;
+  /** The text of the session's first prompt, which Copilot CLI titles the window with (`readableWindowTitle`). */
+  #firstPrompt: string | undefined;
   /** The time of the last session key that changed the state (an answer to a request or an interruption). */
   #lastAnswerAt = Number.NEGATIVE_INFINITY;
   /**
@@ -163,9 +166,17 @@ export class CopilotSessionState {
     this.#program = o.program;
   }
 
-  /** The last window title set by Copilot CLI: what the agent is working on. */
+  /** The last window title set by Copilot CLI (what the agent is working on), with its first prompt in one line. */
   get windowTitle(): string | undefined {
-    return this.#windowTitle;
+    return this.#windowTitle === undefined ? undefined : readableWindowTitle(this.#windowTitle, this.#firstPrompt);
+  }
+
+  /**
+   * The text of a prompt Copilot CLI took (`userPromptSubmitted`), which the hook record leaves out; the first one is
+   * what Copilot CLI titles the window with.
+   */
+  promptSubmitted(prompt: string): void {
+    this.#firstPrompt ??= prompt;
   }
 
   /**

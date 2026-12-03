@@ -44,6 +44,7 @@ import { ReadRequestClock } from "./read-request.ts";
 import { SessionAttention } from "./session-attention.ts";
 import { sessionStuck } from "./session-stuck.ts";
 import type { TokenBudget } from "./token-budget.ts";
+import { promptLine } from "./window-title.ts";
 
 /**
  * A Copilot CLI session in the conversation view (§4.4, ADR-107): `copilot --acp` on pipes of a `procs` group, with
@@ -351,6 +352,9 @@ export class AcpSession implements AgentSession {
     return this.#promptAsked ? "queued" : "typed";
   }
 
+  /** The conversation's title comes with its line breaks (`#retitle`), so the prompt's text is not needed for it. */
+  promptSubmitted(): void {}
+
   /**
    * What waits goes as the next prompt (ADR-107), so a hook gives only the supervisor's situation with each prompt
    * (ADR-148), which as part of the prompt would show in a loaded conversation as the user's words.
@@ -599,9 +603,14 @@ export class AcpSession implements AgentSession {
     const update = SessionUpdate.safeParse(params.update);
     // A kind the daemon does not show (plans).
     if (!update.success) return;
-    if (update.data.sessionUpdate === "session_info_update") this.#windowTitle = update.data.title ?? this.#windowTitle;
+    if (update.data.sessionUpdate === "session_info_update") this.#retitle(update.data.title);
     this.#infoChanged(this.#info.apply(update.data));
     this.#broadcast(this.#conversation.apply(update.data));
+  }
+
+  /** Copilot CLI titles the conversation with its first prompt, line breaks and all (§4.4); `null` or none keeps the title. */
+  #retitle(title: string | null | undefined): void {
+    if (typeof title === "string") this.#windowTitle = promptLine(title);
   }
 
   /** The agent's requests: only approvals, since the daemon offers it no files or terminals of its own. */

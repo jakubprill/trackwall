@@ -40,6 +40,7 @@ function fakeSession(
     askToRead: () => "typed",
     deliverNow: () => {},
     hookOutput: () => ({}),
+    promptSubmitted: () => {},
     answerDialog: () => {},
     dispose() {
       fake.disposed = true;
