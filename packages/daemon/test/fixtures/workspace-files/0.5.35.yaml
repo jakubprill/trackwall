@@ -1,4 +1,4 @@
-# Every key of workspace.yaml as Trackwall 0.5.33 reads it, each set to a value the user could have written.
+# Every key of workspace.yaml as Trackwall 0.5.35 reads it, each set to a value the user could have written.
 # <projects> and <tools> stand for full paths the test puts in, since a full path differs between systems.
 projectsDir: <projects>
 worktreesDir: <projects>/.trackwall/worktrees
