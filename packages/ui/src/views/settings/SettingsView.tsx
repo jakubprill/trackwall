@@ -22,6 +22,8 @@ import { useDoctorReport } from "@/lib/use-doctor-report";
 import type { HomeOnBarChoice } from "@/lib/use-home-on-bar";
 import { type RemoteHandle, useRemote } from "@/lib/use-remote";
 import { cn } from "@/lib/utils";
+import { AgentIdentitySurface } from "./AgentIdentitySurface.tsx";
+import { AgentSignatureSurface } from "./AgentSignatureSurface.tsx";
 import { AlwaysAllowSurface } from "./AlwaysAllowSurface.tsx";
 import { AutoReviewSurface } from "./AutoReviewSurface.tsx";
 import { BrowserNotificationsSurface } from "./BrowserNotificationsSurface.tsx";
@@ -191,6 +193,10 @@ function Section({
       return <RepoHostsSurface conn={conn} />;
     case "server-check":
       return <ServerCheckSurface conn={conn} settings={settings} />;
+    case "agent-identity":
+      return <AgentIdentitySurface conn={conn} settings={settings} />;
+    case "agent-signature":
+      return <AgentSignatureSurface conn={conn} settings={settings} />;
     case "copilot-cli":
       return <ConnectCopilotSurface conn={conn} onRetry={onRetry} />;
     case "session-profile":

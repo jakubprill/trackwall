@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type AgentIdentity,
   type AgentTaskChanges,
   type AlwaysAllowedTool,
   type ApproveChangeRequest,
@@ -211,6 +212,10 @@ interface AgentsRepos {
   sandboxSettings(): SandboxSettings | null;
   /** `agentSecrets` from `workspace.yaml` (ADR-93): the secrets from mise a session's tools get; `invalid_config` for a bad key. */
   agentSecrets(): readonly string[];
+  /** `agentIdentity` from `workspace.yaml` (ADR-309): the bot accounts sessions' tools talk to GitLab as; `invalid_config` for a bad key. */
+  agentIdentities(): readonly AgentIdentity[];
+  /** `agentSignature` from `workspace.yaml` (ADR-309); `invalid_config` for a bad key. */
+  agentSignature(): string | null;
   /** `autoReview` from `workspace.yaml` (ADR-182): whether a task gets a review once its agent reports; `invalid_config` for a bad key. */
   autoReviewSettings(): AutoReviewSettings;
   /** `sessionProfile` from `workspace.yaml` (ADR-136): the mise environment sessions start with; `invalid_config` for a bad key. */

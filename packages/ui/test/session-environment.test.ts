@@ -17,6 +17,7 @@ describe("the environment a session got from mise", () => {
         secrets: ["GITLAB_TOKEN", "JIRA_TOKEN"],
         agentSecrets: ["JIRA_TOKEN"],
         profile: null,
+        identities: [],
         problem: null,
       }),
     ).toEqual({
@@ -26,12 +27,27 @@ describe("the environment a session got from mise", () => {
       shared: ["JIRA_TOKEN"],
       hidden: ["GITLAB_TOKEN"],
       other: ["MAVEN_OPTS"],
+      writesAs: null,
       problem: null,
     });
   });
 
+  test("says whose name the agent's GitLab tools write under when an agent identity gave them a bot's token (ADR-309)", () => {
+    const lines = sessionEnvironmentLines({
+      variables: ["GITLAB_TOKEN"],
+      secrets: ["GITLAB_TOKEN"],
+      agentSecrets: ["GITLAB_TOKEN"],
+      profile: null,
+      identities: [{ host: "gitlab.example.com", account: "jprill.ai", variables: ["GITLAB_TOKEN"] }],
+      problem: null,
+    });
+    expect(lines?.writesAs).toBe("gitlab.example.com as jprill.ai");
+  });
+
   test("shows nothing when mise gave the session nothing and nothing went wrong", () => {
-    expect(sessionEnvironmentLines({ variables: [], secrets: [], agentSecrets: [], profile: null, problem: null })).toBeNull();
+    expect(
+      sessionEnvironmentLines({ variables: [], secrets: [], agentSecrets: [], profile: null, identities: [], problem: null }),
+    ).toBeNull();
   });
 
   test("names the session profile the session started with, also when the profile gave no variable", () => {
@@ -41,17 +57,27 @@ describe("the environment a session got from mise", () => {
         secrets: ["COPILOT_PROVIDER_API_KEY"],
         agentSecrets: [],
         profile: "byok",
+        identities: [],
         problem: null,
       }),
     ).toMatchObject({ summary: "2 variables from mise, profile byok", hidden: ["COPILOT_PROVIDER_API_KEY"] });
-    expect(sessionEnvironmentLines({ variables: [], secrets: [], agentSecrets: [], profile: "byok", problem: null })).toMatchObject({
+    expect(
+      sessionEnvironmentLines({ variables: [], secrets: [], agentSecrets: [], profile: "byok", identities: [], problem: null }),
+    ).toMatchObject({
       summary: "0 variables from mise, profile byok",
     });
   });
 
   test("shows why the session lacks mise's environment even when it got no variable", () => {
     expect(
-      sessionEnvironmentLines({ variables: [], secrets: [], agentSecrets: [], profile: null, problem: "shop: mise.toml is not trusted" }),
+      sessionEnvironmentLines({
+        variables: [],
+        secrets: [],
+        agentSecrets: [],
+        profile: null,
+        identities: [],
+        problem: "shop: mise.toml is not trusted",
+      }),
     ).toMatchObject({
       summary: "0 variables from mise",
       badgeLabel: "0 variables from mise, some are missing",
@@ -64,7 +90,14 @@ describe("the environment a session got from mise", () => {
 /** Timers the test runs by hand: `run(ms)` fires every pending timer due within `ms` of now. */
 describe("the environment badge and card on a grid tile (ADR-93, ADR-178)", () => {
   const PROFILE = "Started with no profile; sessions now start with profile byok";
-  const lines = sessionEnvironmentLines({ variables: ["SHOP_REGION"], secrets: [], agentSecrets: [], profile: null, problem: null });
+  const lines = sessionEnvironmentLines({
+    variables: ["SHOP_REGION"],
+    secrets: [],
+    agentSecrets: [],
+    profile: null,
+    identities: [],
+    problem: null,
+  });
 
   test("shows no badge when mise gave nothing and the session runs with the current profile", () => {
     expect(tileEnvironment(null, null)).toBeNull();

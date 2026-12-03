@@ -1,5 +1,6 @@
 import { dirname, join, relative } from "node:path";
 import {
+  type AgentIdentities,
   type AgentSecrets,
   AlwaysAllowedTool,
   AutoReviewSettings,
@@ -232,6 +233,8 @@ export class Workspace {
     const supervisor = configOrProblem(() => this.deps.file.supervisorSettings(), SupervisorSettings.parse({}));
     const sandbox = configOrProblem(() => this.deps.file.sandboxSettings(), null);
     const alwaysAllow = configOrProblem(() => this.deps.file.alwaysAllowedTools(), []);
+    const agentIdentities = configOrProblem(() => this.deps.file.agentIdentities(), []);
+    const agentSignature = configOrProblem(() => this.deps.file.agentSignature(), null);
     // What Settings shows is what runs: a hand edit of `gitProgram` applies when Settings reads it (ADR-112).
     this.deps.vcs.useGitProgram(gitProgram.value);
     return {
@@ -255,6 +258,10 @@ export class Workspace {
       runningTasksWarningProblem: runningTasksWarning.problem,
       serverCheck: serverCheck.value,
       serverCheckProblem: serverCheck.problem,
+      agentIdentities: agentIdentities.value,
+      agentIdentitiesProblem: agentIdentities.problem,
+      agentSignature: agentSignature.value,
+      agentSignatureProblem: agentSignature.problem,
       supervisor: supervisor.value,
       supervisorProblem: supervisor.problem,
       sandbox: sandbox.value,
@@ -772,6 +779,27 @@ export class Workspace {
    */
   agentSecrets(): AgentSecrets {
     return this.deps.file.agentSecrets();
+  }
+
+  /**
+   * The accounts agents talk to GitLab hosts as (`agentIdentity` in `workspace.yaml`, ADR-309); `invalid_config` for a
+   * bad key, so that a typo never hands a session's tools a token under a name the user did not choose.
+   */
+  agentIdentities(): AgentIdentities {
+    return this.deps.file.agentIdentities();
+  }
+
+  setAgentIdentities(identities: AgentIdentities): void {
+    this.deps.file.setAgentIdentities(identities);
+  }
+
+  /** The line agents end what they write on a repo host with (`agentSignature`, ADR-309); `invalid_config` for a bad key. */
+  agentSignature(): string | null {
+    return this.deps.file.agentSignature();
+  }
+
+  setAgentSignature(signature: string | null): void {
+    this.deps.file.setAgentSignature(signature);
   }
 
   /** The only address the workspace store is pushed to (ADR-127); `null` until the user allows one. */

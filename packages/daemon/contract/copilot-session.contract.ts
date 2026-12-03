@@ -1757,6 +1757,7 @@ describe("a session's environment from mise with the real Copilot CLI (ADR-93)",
         secrets: ["SHOP_DEPLOY_KEY"],
         agentSecrets: [],
         profile: null,
+        identities: [],
         problem: null,
       });
       expect(hidden.printed).toContain("key= region=eu-central");

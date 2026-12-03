@@ -61,7 +61,7 @@ function view(id: string, taskId: string | null, state: TaskState | null, run: S
     stuck: null,
     task: taskId,
     dialog: null,
-    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, problem: null },
+    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, identities: [], problem: null },
     view: "terminal",
     readRequest: null,
     copyRequest: null,

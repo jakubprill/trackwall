@@ -26,7 +26,7 @@ function session(
     load: o.load,
     firstMessage: o.firstMessage,
     mode: o.mode,
-    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, problem: null },
+    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, identities: [], problem: null },
     model: null,
     run: () => run,
     prompt: o.prompt ?? (() => undefined),

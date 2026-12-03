@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AgentIdentity, ENV_VARIABLE_NAME } from "./agent-identity.ts";
 import { alwaysAllowable } from "./always-allow.ts";
 import { apiEndpoints, Done } from "./api.ts";
 import { WorkingTreeChanges } from "./changes.ts";
@@ -333,9 +334,6 @@ export const TaskBranchPrefix = z
   );
 export type TaskBranchPrefix = z.infer<typeof TaskBranchPrefix>;
 
-/** An environment variable name Copilot CLI's comma-separated `--secret-env-vars` can carry (ADR-93). */
-export const ENV_VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
 /**
  * `agentSecrets` in `workspace.yaml` (ADR-93), by hand only: the secrets from mise that the tools of every session get
  * (its shell commands and the MCP servers Copilot CLI starts), e.g. the token of an issue tracker's MCP server. Every
@@ -433,6 +431,14 @@ export const WorkspaceSettings = z.object({
   serverCheck: z.boolean(),
   /** Why `serverCheck` in `workspace.yaml` cannot be read; no server is asked until it is fixed or saved again. */
   serverCheckProblem: z.string().nullable(),
+  /** `agentIdentity` from `workspace.yaml` (ADR-309): the accounts agents talk to GitLab hosts as; empty without the key. */
+  agentIdentities: z.array(AgentIdentity),
+  /** Why `agentIdentity` in `workspace.yaml` cannot be read; sessions do not start until it is fixed or saved again. */
+  agentIdentitiesProblem: z.string().nullable(),
+  /** `agentSignature` from `workspace.yaml` (ADR-309); `null` without the key. */
+  agentSignature: z.string().nullable(),
+  /** Why `agentSignature` in `workspace.yaml` cannot be read; sessions do not start until it is fixed or saved again. */
+  agentSignatureProblem: z.string().nullable(),
   /** `alwaysAllow` from `workspace.yaml` (ADR-249): the tools always allowed in each repo's tasks. */
   alwaysAllow: AlwaysAllowedTools,
   /** Why `alwaysAllow` in `workspace.yaml` cannot be read; task sessions do not start until it is fixed or removed. */

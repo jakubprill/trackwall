@@ -886,6 +886,14 @@ A variable of the session environment that mise redacts (`redact = true`, an age
 **Agent secrets** (`agentSecrets` in `workspace.yaml`, `SessionEnvironment.agentSecrets`):
 The secrets from mise the agent's shell and local MCP servers get; every other one goes to Copilot CLI's `--secret-env-vars` (ADR-93). By hand only.
 
+**Agent identity** (`agent-identity` module, `AgentIdentity`, `agentIdentity` in `workspace.yaml`, `SessionEnvironment.identities`; in the UI *Agent account*):
+The account agents talk to a GitLab host as instead of the user: the bot of a project or group access token, whose token mise keeps encrypted as `TRACKWALL_AGENT_TOKEN_<HOST>` and every session gets under the variables the identity names (ADR-309).
+_Avoid_: bot token, review token, service account (a GitLab account of another kind)
+
+**Agent signature** (`agentSignature` in `workspace.yaml`; in the UI *Signature*):
+The line the session instructions ask the agent to end everything it writes on a repo host with (ADR-309).
+_Avoid_: footer, AI disclaimer
+
 **Environment change** (`EnvironmentChange`, `Agents.environmentChange`; in the UI *The environment from mise changed*):
 How the session environment mise would give a running session now differs from the one it started with: new, changed and removed names, and the secrets its tools would now get or no longer get; never values (ADR-119).
 

@@ -1,4 +1,5 @@
 import { countLabel, type WorkspaceSettings } from "@trackwall/protocol";
+import { identitiesText } from "./agent-identity.ts";
 import { tokenCount } from "./copilot-usage.ts";
 import type { HomeOnBar } from "./home-on-bar.ts";
 import { SANDBOX_CHOICES, sandboxChoice } from "./sandbox.ts";
@@ -33,6 +34,16 @@ export const SETTING_ROWS = {
     title: "Check for new commits",
     what: "Ask your repos' servers every 15 minutes whether they have commits you have not fetched.",
     group: "Servers",
+  },
+  "agent-identity": {
+    title: "Agent account",
+    what: "The GitLab account agents comment and reply as, instead of you.",
+    group: "What agents write",
+  },
+  "agent-signature": {
+    title: "Signature",
+    what: "The line agents end every comment, reply and merge request description with.",
+    group: "What agents write",
   },
   sandbox: { title: "Sandbox", what: "Which tasks run their commands closed inside their own worktree.", group: "Tasks" },
   "auto-review": { title: "Automatic review", what: "Review a task's changes when its agent reports its result.", group: "Tasks" },
@@ -155,6 +166,8 @@ const WORKSPACE_VALUES: Partial<Record<SettingRowId, (settings: WorkspaceSetting
     if (s.serverCheckProblem !== null) return { text: UNREADABLE, state: "problem" };
     return s.serverCheck ? { text: "every 15 minutes", state: "default" } : { text: "off", state: "changed" };
   },
+  "agent-identity": (s) => chosen(identitiesText(s.agentIdentities), s.agentIdentitiesProblem, "agents write as you"),
+  "agent-signature": (s) => chosen(s.agentSignature, s.agentSignatureProblem, "none"),
   sandbox: sandboxValue,
   "auto-review": autoReviewValue,
   "always-allow": (s) =>

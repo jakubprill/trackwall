@@ -28,7 +28,7 @@ function session(state: TaskState | null, run: Session["run"] = running): Sessio
     stuck: null,
     task: "t1",
     dialog: null,
-    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, problem: null },
+    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, identities: [], problem: null },
     view: "conversation",
     readRequest: null,
     copyRequest: null,

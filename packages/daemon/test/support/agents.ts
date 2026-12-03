@@ -91,6 +91,8 @@ export function makeAgents(
       taskBranchPrefix,
       setSupervisorModel: () => {},
       agentSecrets: () => [],
+      agentIdentities: () => [],
+      agentSignature: () => null,
       sessionProfile: () => null,
       autoReviewSettings: autoReview,
       javaNavigation,

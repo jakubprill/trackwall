@@ -37,6 +37,7 @@ import { STATE_BACKUPS_DIR, type StateFiles } from "./infra/state-backup.ts";
 import { extractTarGz } from "./infra/tar.ts";
 import { ensureTrackwallDir } from "./infra/trackwall-dir.ts";
 import { shellStart, userShell } from "./infra/user-shell.ts";
+import { AgentIdentity } from "./modules/agent-identity/agent-identity.ts";
 import { AGENT_QUEUES_FORMAT } from "./modules/agents/agent-queues.ts";
 import {
   AGENT_QUEUES_FILE,
@@ -184,6 +185,7 @@ export interface Facade {
   providerModels: ProviderModels;
   /** Installs jdtls and its Java for tasks' Java navigation, from Settings (ADR-123). */
   javaNavigation: JavaNavigation;
+  agentIdentity: AgentIdentity;
   /** Every file and folder Trackwall reads or writes, with its state, and the keys of `workspace.yaml` (ADR-108). */
   configFiles: ConfigFiles;
   /** The viewer token of a read-only client such as the VS Code extension, on while the user turns it on (ADR-221); `main.ts` opens it. */
@@ -565,6 +567,22 @@ export function createFacade(o: FacadeOptions): Facade {
     installTool: (spec, dir) => mise.installTool(spec, dir),
     log: o.log,
   });
+  const agentIdentity = new AgentIdentity({
+    repos: workspace,
+    gitlab: {
+      signedInUser: async (host) => (await hosting.gitlabSignedInUser(host)).username,
+      describe: async (host, token) => {
+        const { user, self } = await hosting.gitlabToken(host, token);
+        return { account: user.username, bot: user.bot, scopes: self.scopes, expiresAt: self.expires_at };
+      },
+    },
+    mise: {
+      setProjectsSecret: (name, value) => mise.setProjectsSecret(name, value),
+      projectsEnv: () => mise.projectsEnv(),
+    },
+    today: () => new Date().toISOString().slice(0, 10),
+    log: o.log,
+  });
   const doctor = new Doctor({
     env: o.userEnv,
     run: async (command, args, { env, timeoutMs }) =>
@@ -789,6 +807,7 @@ export function createFacade(o: FacadeOptions): Facade {
     readiness,
     providerModels,
     javaNavigation,
+    agentIdentity,
     configFiles,
     viewerAccess: new ViewerAccess({ home: o.home, log: o.log }),
     openLink: o.openUrl,

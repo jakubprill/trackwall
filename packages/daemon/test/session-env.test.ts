@@ -21,6 +21,7 @@ describe("a session's environment from mise (ADR-93)", () => {
       { vars: { GITLAB_TOKEN: "glpat-value" }, secretNames: ["GITLAB_TOKEN"], secretValues: ["glpat-value"], profile: null, problem: null },
       { Gitlab_Token: "old" },
       [],
+      [],
     );
 
     expect(launch.env).toEqual({ Gitlab_Token: "glpat-value" });
@@ -38,6 +39,7 @@ describe("a session's environment from mise (ADR-93)", () => {
       },
       { HOME: "/home/someone" },
       ["JIRA_TOKEN"],
+      [],
     );
 
     expect(launch.args).toEqual(["--secret-env-vars=DEPLOY_KEY,GITLAB_TOKEN"]);
@@ -62,6 +64,7 @@ describe("a session's environment from mise (ADR-93)", () => {
       },
       {},
       ["JIRA_TOKEN"],
+      [],
     );
 
     expect(environment).toEqual({
@@ -69,6 +72,7 @@ describe("a session's environment from mise (ADR-93)", () => {
       secrets: ["GITLAB_TOKEN", "JIRA_TOKEN"],
       agentSecrets: ["JIRA_TOKEN"],
       profile: null,
+      identities: [],
       problem: null,
     });
     expect(JSON.stringify(environment)).not.toContain("glpat-value");
@@ -85,6 +89,7 @@ describe("a session's environment from mise (ADR-93)", () => {
       },
       {},
       [],
+      [],
     );
 
     expect(launch.env).toEqual({ REGION: "eu" });
@@ -95,8 +100,54 @@ describe("a session's environment from mise (ADR-93)", () => {
   test("mise's age key in the user's environment is hidden from the session's tools unless agentSecrets names it", () => {
     const mise = { vars: {}, secretNames: [], secretValues: [], profile: null, problem: null };
 
-    expect(sessionMiseLaunch(mise, { MISE_AGE_KEY: "AGE-SECRET-KEY-1" }, []).args).toEqual(["--secret-env-vars=MISE_AGE_KEY"]);
-    expect(sessionMiseLaunch(mise, { MISE_AGE_KEY: "AGE-SECRET-KEY-1" }, ["MISE_AGE_KEY"]).args).toEqual([]);
-    expect(sessionMiseLaunch(mise, {}, []).args).toEqual([]);
+    expect(sessionMiseLaunch(mise, { MISE_AGE_KEY: "AGE-SECRET-KEY-1" }, [], []).args).toEqual(["--secret-env-vars=MISE_AGE_KEY"]);
+    expect(sessionMiseLaunch(mise, { MISE_AGE_KEY: "AGE-SECRET-KEY-1" }, ["MISE_AGE_KEY"], []).args).toEqual([]);
+    expect(sessionMiseLaunch(mise, {}, [], []).args).toEqual([]);
+  });
+});
+
+describe("an agent identity in a session's environment (ADR-309)", () => {
+  const IDENTITY = {
+    host: "gitlab.example.com",
+    account: "jprill.ai",
+    variables: ["GITLAB_TOKEN", "GITLAB_PERSONAL_ACCESS_TOKEN"],
+    expiresAt: null,
+  };
+  const MISE = {
+    vars: { GITLAB_TOKEN: "glpat-user", TRACKWALL_AGENT_TOKEN_GITLAB_EXAMPLE_COM: "glpat-bot" },
+    secretNames: ["GITLAB_TOKEN", "TRACKWALL_AGENT_TOKEN_GITLAB_EXAMPLE_COM"],
+    secretValues: ["glpat-user", "glpat-bot"],
+    profile: null,
+    problem: null,
+  };
+
+  test("the bot's token goes under the identity's variables, which the tools get, while its own name stays hidden", () => {
+    const launch = sessionMiseLaunch(MISE, { HOME: "/home/someone" }, [], [IDENTITY]);
+
+    expect(launch.env).toEqual({
+      HOME: "/home/someone",
+      GITLAB_TOKEN: "glpat-bot",
+      GITLAB_PERSONAL_ACCESS_TOKEN: "glpat-bot",
+      TRACKWALL_AGENT_TOKEN_GITLAB_EXAMPLE_COM: "glpat-bot",
+    });
+    expect(launch.args).toEqual(["--secret-env-vars=TRACKWALL_AGENT_TOKEN_GITLAB_EXAMPLE_COM"]);
+    expect(launch.secretValues).toEqual(["glpat-user", "glpat-bot"]);
+    expect(launch.environment.identities).toEqual([
+      { host: "gitlab.example.com", account: "jprill.ai", variables: ["GITLAB_TOKEN", "GITLAB_PERSONAL_ACCESS_TOKEN"] },
+    ]);
+    expect(launch.environment.agentSecrets).toEqual(["GITLAB_PERSONAL_ACCESS_TOKEN", "GITLAB_TOKEN"]);
+  });
+
+  test("an identity whose token mise does not give leaves the user's token in place and says why", () => {
+    const launch = sessionMiseLaunch(
+      { ...MISE, vars: { GITLAB_TOKEN: "glpat-user" }, secretNames: ["GITLAB_TOKEN"], secretValues: ["glpat-user"] },
+      {},
+      ["GITLAB_TOKEN"],
+      [IDENTITY],
+    );
+
+    expect(launch.env).toEqual({ GITLAB_TOKEN: "glpat-user" });
+    expect(launch.environment.identities).toEqual([]);
+    expect(launch.environment.problem).toBe("mise gives no token of jprill.ai here, so agents talk to gitlab.example.com as you");
   });
 });

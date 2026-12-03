@@ -121,7 +121,7 @@ describe("the Java navigation mark of a running session (ADR-175)", () => {
     stuck: null,
     task: null,
     dialog: null,
-    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, problem: null },
+    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, identities: [], problem: null },
     view: "terminal",
     readRequest: null,
     copyRequest: null,

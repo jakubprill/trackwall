@@ -59,13 +59,25 @@ export function writeSessionInstructions(
   role: SessionRole,
   knowledge: SessionKnowledge,
   javaNavigation: boolean,
+  writing: HostWriting = NO_HOST_WRITING,
 ): string | null {
   const dir = join(sessionDir, INSTRUCTIONS_DIR);
   if (dir.includes(",")) return null;
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, INSTRUCTIONS_FILE), sessionInstructions(version, role, knowledge, javaNavigation));
+  writeFileSync(join(dir, INSTRUCTIONS_FILE), sessionInstructions(version, role, knowledge, javaNavigation, writing));
   return dir;
 }
+
+/**
+ * What the agent writes under on repo hosts (ADR-309): the signature the user wants at the end of it, and the accounts
+ * its tools act as there in place of the user's.
+ */
+export interface HostWriting {
+  signature: string | null;
+  identities: readonly { host: string; account: string }[];
+}
+
+const NO_HOST_WRITING: HostWriting = { signature: null, identities: [] };
 
 /** The session environment with `dir` after the user's own instruction directories. */
 export function withInstructionsDir(env: NodeJS.ProcessEnv, dir: string): NodeJS.ProcessEnv {
@@ -74,7 +86,13 @@ export function withInstructionsDir(env: NodeJS.ProcessEnv, dir: string): NodeJS
   return { ...env, [key]: own ? `${own},${dir}` : dir };
 }
 
-function sessionInstructions(version: string, role: SessionRole, knowledge: SessionKnowledge, javaNavigation: boolean): string {
+function sessionInstructions(
+  version: string,
+  role: SessionRole,
+  knowledge: SessionKnowledge,
+  javaNavigation: boolean,
+  writing: HostWriting,
+): string {
   return [
     // `applyTo: "**"`: the instruction applies to every file, i.e. to the whole session, like `.github/instructions` in a repo.
     "---",
@@ -91,9 +109,35 @@ function sessionInstructions(version: string, role: SessionRole, knowledge: Sess
     ...sessionRole(role),
     "",
     ...(javaNavigation ? JAVA_NAVIGATION_SECTION : []),
+    ...hostWritingSection(writing),
     ...knowledgeSection(knowledge),
     ...(isTaskSession(role) ? [] : ["## Trackwall tools", "", MCP_INSTRUCTIONS, ""]),
   ].join("\n");
+}
+
+/**
+ * What the agent writes on GitLab and GitHub (ADR-309): the signature closes it, so a reader there sees an agent wrote
+ * it and who asked; an account of its own says so where the repo host shows it. Nothing without either, so a session
+ * without them pays for no words.
+ */
+function hostWritingSection({ signature, identities }: HostWriting): string[] {
+  if (signature === null && identities.length === 0) return [];
+  return [
+    "## Writing on GitLab and GitHub",
+    "",
+    ...identities.map(
+      ({ host, account }) =>
+        `- On ${host} your GitLab tools act as ${account}, an account the user made for agents, so what you write there shows under that name. Use the token your tools already have; never ask for or use another one.`,
+    ),
+    ...(signature === null
+      ? []
+      : [
+          "- End every comment, reply, review and merge request description you write on GitLab or GitHub with this line, as its last paragraph, exactly as it is:",
+          "",
+          `  ${signature}`,
+        ]),
+    "",
+  ];
 }
 
 /**

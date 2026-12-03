@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type AgentIdentity,
   copilotHttpMcpServers,
   type HttpEndpoint,
   type RunState,
@@ -27,7 +28,7 @@ import { modelArgs, modelOfArgs } from "./model-args.ts";
 import { withLoopbackNoProxy } from "./no-proxy.ts";
 import type { ConversationLaunch } from "./resumable-sessions.ts";
 import { type SessionMiseEnv, type SessionMiseLaunch, sessionMiseLaunch } from "./session-env.ts";
-import { type SessionRole, withInstructionsDir, writeSessionInstructions } from "./session-instructions.ts";
+import { type HostWriting, type SessionRole, withInstructionsDir, writeSessionInstructions } from "./session-instructions.ts";
 import type { SessionTokens } from "./session-tokens.ts";
 import type { ChangeFacts } from "./task-change.ts";
 import type { HandoffFacts } from "./task-handoff.ts";
@@ -122,6 +123,10 @@ interface LauncherRepos {
   /** `taskTokenBudget` from `workspace.yaml` (ADR-237), `null` without the key; `invalid_config` for a bad key. */
   taskTokenBudget(): number | null;
   agentSecrets(): readonly string[];
+  /** `agentIdentity` from `workspace.yaml` (ADR-309): the bot accounts sessions' tools talk to GitLab as; `invalid_config` for a bad key. */
+  agentIdentities(): readonly AgentIdentity[];
+  /** `agentSignature` from `workspace.yaml` (ADR-309): the line agents end what they write on a repo host with; `invalid_config` for a bad key. */
+  agentSignature(): string | null;
   /** The tools always allowed in repo `repo`'s tasks (ADR-249); `invalid_config` for a bad `alwaysAllow`. */
   alwaysAllowed(repo: string): string[];
 }
@@ -203,6 +208,7 @@ export class SessionLauncher {
         lspServers,
         usage: new CopilotUsageLog(copilotHome(setup.env)),
         tokenBudget: setup.tokenBudget,
+        writing: setup.writing,
       });
       const start = async () => {
         const { terminal } = await this.#deps.procs.startTerminal({
@@ -230,7 +236,7 @@ export class SessionLauncher {
   conversation({ id, load, firstMessage, mode, args = [], ...place }: ConversationStart): Promise<StartedSession> {
     const { repo, supervisor, task, cwd } = place;
     return this.#start(id, place, args, (setup) => {
-      const instructionsDir = this.#writeSessionFiles(id, setup.role, setup.knowledge, setup.dir, setup.token, {
+      const instructionsDir = this.#writeSessionFiles(id, setup.role, setup.knowledge, setup.dir, setup.token, setup.writing, {
         events: CONVERSATION_HOOK_EVENTS,
         lspServers: {},
       });
@@ -341,6 +347,7 @@ export class SessionLauncher {
       dir,
       token: this.#deps.tokens.issue(id),
       tokenBudget,
+      writing: { signature: this.#deps.repos.agentSignature(), identities: mise.environment.identities },
     };
   }
 
@@ -392,7 +399,8 @@ export class SessionLauncher {
 
   async #miseLaunch(place: { repo: string | null; task: string | null }, userEnv: NodeJS.ProcessEnv) {
     const miseEnv = await this.#deps.miseEnv(place);
-    return { miseEnv, mise: sessionMiseLaunch(miseEnv, userEnv, this.#deps.repos.agentSecrets()) };
+    const { repos } = this.#deps;
+    return { miseEnv, mise: sessionMiseLaunch(miseEnv, userEnv, repos.agentSecrets(), repos.agentIdentities()) };
   }
 
   /**
@@ -438,10 +446,11 @@ export class SessionLauncher {
     lspServers,
     usage,
     tokenBudget,
+    writing,
   }: SessionFiles): PreparedSession {
     const supervisor = role.kind === "supervisor";
     const hooksFile = join(dir, HOOKS_FILENAME);
-    const instructionsDir = this.#writeSessionFiles(id, role, knowledge, dir, token, { events: COPILOT_HOOK_EVENTS, lspServers });
+    const instructionsDir = this.#writeSessionFiles(id, role, knowledge, dir, token, writing, { events: COPILOT_HOOK_EVENTS, lspServers });
     const session = new LiveSession({
       id,
       repo,
@@ -475,6 +484,7 @@ export class SessionLauncher {
     knowledge: SessionKnowledge,
     dir: string,
     token: string,
+    writing: HostWriting,
     plugin: { events: readonly CopilotHookEvent[]; lspServers: Record<string, LspServer> },
   ): string | null {
     mkdirSync(dir, { recursive: true });
@@ -484,7 +494,8 @@ export class SessionLauncher {
     // User-only: the server's headers carry the session token (§8).
     const mcpConfig = copilotHttpMcpServers(this.#deps.sessionMcpServer(token));
     writeFileSync(join(dir, MCP_CONFIG_FILE), JSON.stringify(mcpConfig, null, 2), { mode: 0o600 });
-    const instructionsDir = writeSessionInstructions(dir, this.#deps.version, role, knowledge, JAVA_LSP_SERVER in plugin.lspServers);
+    const javaNavigation = JAVA_LSP_SERVER in plugin.lspServers;
+    const instructionsDir = writeSessionInstructions(dir, this.#deps.version, role, knowledge, javaNavigation, writing);
     if (instructionsDir === null)
       this.#deps.log(`session ${id} starts without Trackwall instructions: the session directory path has a comma`);
     return instructionsDir;
@@ -539,6 +550,8 @@ interface SessionSetup {
   token: string;
   /** A task's token budget (ADR-237), read at each start; `null` for another session or a task without one. */
   tokenBudget: number | null;
+  /** The signature and accounts the agent writes on repo hosts with (ADR-309), read at each start. */
+  writing: HostWriting;
 }
 
 /** The directory of a new session and what follows from it for `LiveSession`. */
@@ -554,6 +567,7 @@ interface SessionFiles
   conversation: string | undefined;
   lspServers: Record<string, LspServer>;
   tokenBudget: number | null;
+  writing: HostWriting;
 }
 
 /** A session of either view whose files are written, and the start of its process. */

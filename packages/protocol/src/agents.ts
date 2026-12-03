@@ -368,6 +368,11 @@ export const SessionEnvironment = z.object({
   /** The session profile it started with (`MISE_ENV`, ADR-136); `null` without one. */
   profile: z.string().nullable(),
   /**
+   * The accounts its tools talk to repo hosts as instead of the user's (ADR-309), each with the variables they got its
+   * token under; empty when they use the user's own, and in a session listed before agent identities existed.
+   */
+  identities: z.array(z.object({ host: z.string(), account: z.string(), variables: z.array(z.string()) })).default([]),
+  /**
    * Why the session got less than its place gives, e.g. a mise config that is not trusted or an age key that is missing;
    * `null` when nothing is missing (also without mise).
    */

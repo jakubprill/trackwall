@@ -17,12 +17,14 @@ import { gitEnv } from "./git.ts";
 import { findMergeRequest, jobLogPath, mergeRequestFormUrl } from "./hosted-merge-request.ts";
 import { findMergeRequestThreads, type ThreadsOf } from "./hosted-merge-request-threads.ts";
 import { githubApi, gitlabApi, type HostedRepoFilter, type HostingApi, type ListedRepo } from "./hosted-repo.ts";
+import { GITLAB_TOKEN_SELF_PATH, GITLAB_USER_PATH, GitLabTokenSelf, GitLabUser, GLAB_TOKEN_ENV } from "./hosted-token.ts";
 
 /**
  * Repo hosts in the `vcs` module (§4.5, ADR-19): the list of repos available to the user, a clone of the chosen one and the
  * merge request of a task branch with its pipeline (ADR-77), through `gh` (GitHub) and `glab` (GitLab). Sign-in and the token belong to those programs (`gh auth login`, `glab auth login`),
- * so Trackwall neither sees nor stores the token, and the clone uses the protocol (SSH or HTTPS) and credentials
- * the user set in them.
+ * so Trackwall neither sees nor stores the user's token, and the clone uses the protocol (SSH or HTTPS) and credentials
+ * the user set in them. The one token Trackwall handles is an agent identity's (ADR-309): checked here by passing it to
+ * `glab api` in the environment only, never in an argument or a log.
  */
 
 /** The repo host's program with arguments before the command; in tests a fake run by Bun or Node. */
@@ -156,6 +158,25 @@ export class Hosting {
     await this.run(host, ["auth", "status", "--hostname", host.host], timeoutMs);
   }
 
+  /** The account `glab` is signed in as on GitLab `host`, for telling a pasted token from the user's own (ADR-309). */
+  async gitlabSignedInUser(host: string): Promise<GitLabUser> {
+    return this.apiCall({ kind: "gitlab", host }, [GITLAB_USER_PATH], (json) => GitLabUser.parse(json));
+  }
+
+  /**
+   * Who `token` belongs to on GitLab `host` and what it may do (ADR-309). The token reaches `glab` in its environment
+   * only, never as an argument, and only for these two reads.
+   */
+  async gitlabToken(host: string, token: string): Promise<{ user: GitLabUser; self: GitLabTokenSelf }> {
+    const repoHost = { kind: "gitlab" as const, host };
+    const env = { [GLAB_TOKEN_ENV]: token };
+    const [user, self] = await Promise.all([
+      this.apiCall(repoHost, [GITLAB_USER_PATH], (json) => GitLabUser.parse(json), env),
+      this.apiCall(repoHost, [GITLAB_TOKEN_SELF_PATH], (json) => GitLabTokenSelf.parse(json), env),
+    ]);
+    return { user, self };
+  }
+
   /** A failed fetch does not stay in memory, so "Try again" after signing in asks the repo host anew. */
   private pageCached(host: RepoHost, page: number, filter: HostedRepoFilter): Promise<ReposPage> {
     const now = Date.now();
@@ -186,8 +207,8 @@ export class Hosting {
     return this.apiCall(host, ["graphql", "-f", `query=${query}`, ...fields], parse);
   }
 
-  private async apiCall<T>(host: RepoHost, args: string[], parse: (json: unknown) => T): Promise<T> {
-    const { stdout } = await this.run(host, ["api", "--hostname", host.host, ...args], PAGE_TIMEOUT_MS);
+  private async apiCall<T>(host: RepoHost, args: string[], parse: (json: unknown) => T, env: NodeJS.ProcessEnv = {}): Promise<T> {
+    const { stdout } = await this.run(host, ["api", "--hostname", host.host, ...args], PAGE_TIMEOUT_MS, { env });
     try {
       return parse(JSON.parse(stdout.toString("utf8")));
     } catch {
@@ -195,13 +216,14 @@ export class Hosting {
     }
   }
 
-  private run(host: RepoHost, args: string[], timeoutMs: number, opts: { maxBytes?: number } = {}) {
+  private run(host: RepoHost, args: string[], timeoutMs: number, opts: { maxBytes?: number; env?: NodeJS.ProcessEnv } = {}) {
     const cli = this.clis[host.kind];
+    const { env = {}, ...rest } = opts;
     return runProgram(cli.command, [...cli.args, ...args], {
       label: `${HOST_CLI[host.kind]} ${args[0]}`,
-      env: { ...gitEnv(), ...APIS[host.kind].env(host.host) },
+      env: { ...gitEnv(), ...APIS[host.kind].env(host.host), ...env },
       timeoutMs,
-      ...opts,
+      ...rest,
     });
   }
 }

@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import {
   API_BODY_MAX_BYTES,
+  agentIdentityApi,
   agentsApi,
   autoReviewApi,
   batchApi,
@@ -144,6 +145,10 @@ export const postRoutes: ReadonlyMap<string, PostHandler> = new Map([
   route(doctorApi.copilotCliVersion, (f) => f.doctor.copilotCliVersion()),
   route(providerModelsApi.list, (f) => f.providerModels.list()),
   route(javaNavigationApi.state, (f) => f.javaNavigation.state()),
+  route(agentIdentityApi.check, (f, b) => f.agentIdentity.check(b.host, b.token)),
+  route(agentIdentityApi.save, (f, b) => f.agentIdentity.save(b.host, b.token, b.variables)),
+  route(agentIdentityApi.remove, (f, b) => f.agentIdentity.remove(b.host)),
+  route(agentIdentityApi.setSignature, (f, b) => f.agentIdentity.setSignature(b.signature)),
   route(javaNavigationApi.startInstall, (f) => f.javaNavigation.startInstall()),
   route(configFilesApi.list, (f) => f.configFiles.list()),
   route(configFilesApi.openInEditor, async (f, b) => {

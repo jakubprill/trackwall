@@ -18,7 +18,7 @@ function session(id: string, needsAttention: boolean, dialog: Session["dialog"] 
     stuck: null,
     task: null,
     dialog,
-    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, problem: null },
+    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, identities: [], problem: null },
     view: "terminal",
     readRequest: null,
     copyRequest: null,

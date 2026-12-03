@@ -30,6 +30,11 @@ const Config = z.object({
   cloneDelayMs: z.number().default(0),
   /** A message on stderr and code 1 for `auth status` with the given `--hostname`; any other host is signed in. */
   authErrors: z.record(z.string(), z.string()).default({}),
+  /**
+   * `api` responses for a call with `GITLAB_TOKEN` in its environment (ADR-309), by that token and then by path; a token
+   * not listed fails as GitLab answers an unknown token.
+   */
+  apiResponsesByToken: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
 });
 
 const NO_PROMPT_DEPRECATED =
@@ -44,7 +49,9 @@ const env = Object.fromEntries(
     process.env[name],
   ]),
 );
-appendFileSync(config.log, `${JSON.stringify({ args, env })}\n`);
+// Whether a token came in the environment, never the token itself, as a log of the daemon's would.
+const token = process.env.GITLAB_TOKEN;
+appendFileSync(config.log, `${JSON.stringify({ args, env: { ...env, GITLAB_TOKEN: token === undefined ? undefined : "(set)" } })}\n`);
 
 const [command, subcommand] = args;
 if (command === "api") {
@@ -58,6 +65,12 @@ if (command === "api") {
   const path = args[3] === "graphql" ? "graphql" : (args.at(-1) ?? "");
   const pathError = config.apiPathErrors[path.split("?")[0] ?? ""];
   if (pathError) fail(pathError);
+  if (token !== undefined) {
+    const byPath = config.apiResponsesByToken[token];
+    if (byPath === undefined) fail("401 Unauthorized");
+    process.stdout.write(JSON.stringify(byPath[path.split("?")[0] ?? ""] ?? null));
+    process.exit(0);
+  }
   const response = config.apiResponses[path.split("?")[0] ?? ""];
   if (response !== undefined) {
     // A string is a plain-text answer, such as a job's log.

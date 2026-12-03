@@ -155,6 +155,8 @@ export const TRUST_KEYS = [
   "javaNavigation",
   "dayStart",
   "repoHosts",
+  "agentIdentity",
+  "agentSignature",
   "taskBranchPrefix",
   "autoReview",
   "supervisorModel",

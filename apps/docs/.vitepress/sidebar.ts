@@ -56,6 +56,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { text: "Java navigation", link: "/features/java-navigation" },
       { text: "Main session and task proposals", link: "/features/main-session" },
       { text: "Session instructions", link: "/features/session-instructions" },
+      { text: "Agent account and signature", link: "/features/agent-identity" },
       { text: "MCP server", link: "/features/mcp" },
       { text: "MCP calls", link: "/features/mcp-calls" },
       { text: "Copilot usage", link: "/features/copilot-usage" },

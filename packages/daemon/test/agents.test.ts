@@ -606,6 +606,8 @@ describe.skipIf(process.versions.bun === undefined)("Copilot CLI sessions (real 
         supervisorModel: () => null,
         setSupervisorModel: () => {},
         agentSecrets: () => [],
+        agentIdentities: () => [],
+        agentSignature: () => null,
         sessionProfile: () => null,
         autoReviewSettings: () => ({ afterReport: false, rulesAfterReport: false }),
         javaNavigation: () => null,
