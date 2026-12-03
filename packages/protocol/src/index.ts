@@ -1,3 +1,4 @@
+export * from "./agent-identity.ts";
 export * from "./agents.ts";
 export * from "./always-allow.ts";
 export * from "./api.ts";

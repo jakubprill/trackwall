@@ -19,6 +19,7 @@
 // one is an error; `unknownFields` (`mise.toml:4:2: taskz (did you mean tasks?)`) go to stderr of `tasks ls` and `tasks
 // validate` as mise's warnings, with the full path. `fmtUnsupported` makes both answer like a mise without these commands.
 // `noConfig` makes `fmt --check` fail like mise in a repo without a config of its own, whose tasks come from the projects folder.
+// `set --age-encrypt --stdin --file <dir> <NAME>` keeps stdin as `env[NAME]`, redacted; `setError` fails it (ADR-309).
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, sep } from "node:path";
@@ -43,6 +44,7 @@ const config = (existsSync(configPath) ? JSON.parse(readFileSync(configPath, "ut
   unknownFields?: string[];
   fmtUnsupported?: boolean;
   noConfig?: boolean;
+  setError?: string;
 };
 const args = process.argv.slice(2);
 const calls = join(process.cwd(), "calls.log");
@@ -125,6 +127,20 @@ if (args[0] === "tasks" && args[1] === "ls" && args[2] === "--json") {
   const redacted = config.redacted ?? [];
   const shown = args[1] === "--redacted" ? Object.fromEntries(Object.entries(env).filter(([name]) => redacted.includes(name))) : env;
   console.log(JSON.stringify(shown, null, 2));
+} else if (args[0] === "set" && args[1] === "--age-encrypt" && args[2] === "--stdin" && args[3] === "--file") {
+  // `set --age-encrypt --stdin --file <dir> <NAME>`: the value from stdin into `env` of `<dir>/fake-mise.json`, redacted
+  // as mise redacts an age value; `setError` fails it like mise without an age key. Only the name goes to `calls.log`.
+  const [dir, name] = [args[4], args[5]];
+  if (dir === undefined || name === undefined) throw new Error("set needs --file <dir> and a name");
+  if (config.setError !== undefined) {
+    console.error(`mise ERROR ${config.setError}`);
+    process.exit(1);
+  }
+  const value = readFileSync(0, "utf8");
+  appendFileSync(calls, `set ${name}\n`);
+  const env = { ...config.env, [name]: value };
+  const redacted = [...new Set([...(config.redacted ?? []), name])];
+  writeFileSync(join(dir, "fake-mise.json"), JSON.stringify({ ...config, env, redacted }));
 } else if (args[0] === "trust" && args[1] !== undefined) {
   appendFileSync(calls, `trust ${args[1]}\n`);
   if (config.trustFileError !== undefined) {

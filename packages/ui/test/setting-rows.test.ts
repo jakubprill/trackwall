@@ -29,6 +29,10 @@ const DEFAULTS: WorkspaceSettings = {
   runningTasksWarningProblem: null,
   serverCheck: true,
   serverCheckProblem: null,
+  agentIdentities: [],
+  agentIdentitiesProblem: null,
+  agentSignature: null,
+  agentSignatureProblem: null,
   alwaysAllow: [],
   alwaysAllowProblem: null,
   configFile: "/home/me/.trackwall/workspace.yaml",
@@ -50,10 +54,11 @@ describe("Settings as folded rows (ADR-263)", () => {
     for (const id of ["get-started", "usage", "files", "diagnostics"] as const) expect(rows(settingsCategory(id))).toEqual([]);
   });
 
-  test("Repo hosts keeps the list of hosts open, with the check for new commits on the servers as a row under it (ADR-295)", () => {
+  test("Repo hosts keeps the list of hosts open, with the check for new commits (ADR-295) and what agents write there (ADR-309) as rows under it", () => {
     expect(settingsParts(settingsCategory("repo-hosts").sections)).toEqual([
       { kind: "section", section: "repo-hosts" },
       { kind: "rows", group: "Servers", rows: ["server-check"] },
+      { kind: "rows", group: "What agents write", rows: ["agent-identity", "agent-signature"] },
     ]);
   });
 
@@ -167,5 +172,18 @@ describe("Settings as folded rows (ADR-263)", () => {
       expect(what.length).toBeLessThanOrEqual(100);
       expect(what.endsWith(".")).toBe(true);
     }
+  });
+
+  test("the agent account row names the bot on each host, and says agents write as you without one (ADR-309)", () => {
+    expect(settingValue("agent-identity", sources())).toEqual({ text: "agents write as you", state: "default" });
+    const identity = { host: "gitlab.example.com", account: "jprill.ai", variables: ["GITLAB_TOKEN"], expiresAt: null };
+    expect(settingValue("agent-identity", sources({ agentIdentities: [identity] }))).toEqual({
+      text: "jprill.ai on gitlab.example.com",
+      state: "changed",
+    });
+    expect(settingValue("agent-signature", sources({ agentSignature: "🤖 AI review" }))).toEqual({
+      text: "🤖 AI review",
+      state: "changed",
+    });
   });
 });

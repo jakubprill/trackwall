@@ -461,6 +461,18 @@ export class Mise {
     return (await this.cliOutput(await runMiseCli(this.deps.command, ["where", spec], cwd, env))).trim();
   }
 
+  /**
+   * Keeps `value` as `name` in the projects folder's mise config, encrypted with the user's age key (ADR-309): mise
+   * writes it into the config it would write there anyway, `mise.toml` unless the folder has another. The value goes
+   * through stdin only. `mise_unavailable` with mise's message when it refuses, e.g. without an age key or with its
+   * experimental features off.
+   */
+  async setProjectsSecret(name: string, value: string): Promise<void> {
+    const dir = await this.deps.repos.projectsDir();
+    const args = ["set", "--age-encrypt", "--stdin", "--file", dir, name];
+    this.cliOutput(await runMiseCli(this.deps.command, args, dir, await this.deps.env(), undefined, value));
+  }
+
   /** The output of a mise call that ended well; otherwise `mise_unavailable` with mise's message. */
   private cliOutput(result: MiseCliResult): string {
     if (result.kind !== "exited") throw new DomainError("mise_unavailable", result.message);

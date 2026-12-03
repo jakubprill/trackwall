@@ -15,6 +15,7 @@ export interface FakeHostingConfig {
   cloneErrors?: Record<string, string>;
   cloneDelayMs?: number;
   authErrors?: Record<string, string>;
+  apiResponsesByToken?: Record<string, Record<string, unknown>>;
 }
 
 const Call = z.object({ args: z.array(z.string()), env: z.record(z.string(), z.string().optional()) });

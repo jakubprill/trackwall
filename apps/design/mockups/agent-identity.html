@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent account and signature</title>
+<link rel="stylesheet" href="../tokens.css">
+</head>
+<body>
+<style>
+/* Settings › Repo hosts with the agent account a GitLab host shows instead of the user, and the signature agents end their posts with (ADR-309). */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--foreground); font: 15px/1.6 var(--font-sans); padding: 32px 16px 64px; }
+.page { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+.prose { max-width: 80ch; display: flex; flex-direction: column; gap: 6px; }
+h1, h2, h3 { margin: 0; font-weight: 600; } h1 { font-size: 1.8rem; } h2 { font-size: 1.25rem; } p { margin: 0; }
+.hud { font: 500 11px/16px var(--font-mono); letter-spacing: var(--tracking-hud); text-transform: uppercase; color: var(--muted-foreground); }
+.lede { color: var(--muted-foreground); }
+.window { width: 1120px; display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--background); font: 13px/1.5 var(--font-sans); }
+.rail { width: 48px; flex: none; border-right: 1px solid var(--border); }
+.cats { width: 176px; flex: none; padding: 24px 8px; display: flex; flex-direction: column; gap: 4px; }
+.cat { padding: 6px 12px; border-radius: 6px; color: var(--muted-foreground); font-size: 14px; }
+.cat.on { background: var(--secondary); color: var(--foreground); }
+.content { flex: 1; min-width: 0; padding: 24px 32px 28px 24px; display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.head h3 { font-size: 18px; } .head p { color: var(--muted-foreground); font-size: 14px; }
+.surface { border: 1px solid var(--border); border-radius: 8px; background: var(--card); display: flex; flex-direction: column; }
+.surface > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+.body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.desc { color: var(--muted-foreground); font-size: 13px; }
+.mono { font-family: var(--font-mono); } .muted { color: var(--muted-foreground); } .small { font-size: 12px; }
+.btn { height: 26px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border); color: var(--foreground); font-size: 12px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
+.btn.ghost { border-color: transparent; color: var(--muted-foreground); }
+.btn.link { border: 0; padding: 0; color: var(--primary); height: auto; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.input { min-height: 26px; border: 1px solid var(--input); border-radius: 6px; padding: 3px 8px; color: var(--foreground); font-size: 12px; display: flex; align-items: center; flex: 1; min-width: 0; }
+.input.ph { color: var(--muted-foreground); }
+.badge { font: 11px/18px var(--font-mono); padding: 0 6px; border-radius: 4px; background: var(--secondary); color: var(--secondary-foreground); white-space: nowrap; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: var(--success); flex: none; }
+.dot.warn { background: var(--warning); } .dot.bad { background: var(--destructive); } .dot.off { background: var(--muted-foreground); }
+.kv { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; font-size: 12.5px; }
+.kv dt { color: var(--muted-foreground); } .kv dd { margin: 0; }
+.note { border: 1px solid var(--border); border-left: 3px solid var(--warning); border-radius: 6px; padding: 8px 12px; font-size: 12.5px; display: flex; gap: 8px; align-items: baseline; }
+.note.bad { border-left-color: var(--destructive); } .note.ok { border-left-color: var(--success); }
+.preview { border: 1px dashed var(--border); border-radius: 6px; padding: 8px 12px; font-size: 12.5px; color: var(--muted-foreground); }
+.label { font-size: 12.5px; font-weight: 600; }
+.steps { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted-foreground); display: flex; flex-direction: column; gap: 2px; }
+/* A merge request comment on the repo host, for the last frame. */
+.mr { width: 1120px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; font: 13px/1.55 var(--font-sans); }
+.comment { display: flex; gap: 12px; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--group-3); flex: none; display: grid; place-items: center; font: 600 12px var(--font-mono); color: var(--background); }
+.avatar.me { background: var(--group-4); }
+.comment .who { font-size: 13px; } .comment .who b { margin-right: 6px; }
+.code { font-family: var(--font-mono); font-size: 12px; background: var(--muted); border-radius: 4px; padding: 6px 10px; }
+.sig { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 6px; color: var(--muted-foreground); font-size: 12px; }
+.session { width: 1120px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); padding: 10px 14px; display: flex; gap: 16px; align-items: center; font: 13px/1.5 var(--font-sans); }
+</style>
+
+<main class="page">
+  <section class="prose">
+    <span class="hud">Settings › Repo hosts</span>
+    <h1>Agent account and signature</h1>
+    <p class="lede">Whatever an agent writes on a repo host shows the owner of the token it uses. Today that is the user's own token, so every agent comment reads as theirs. An agent account per host makes agents talk to GitLab as a bot account, its role on GitLab decides what they may do, and a signature says who asked.</p>
+  </section>
+
+  <section class="prose"><span class="hud">Frame 1 · not set up</span><h2>Agents post as you; only the signature marks their posts</h2></section>
+  <div class="window"><div class="rail"></div><div class="cats"><div class="cat">Get started</div><div class="cat">Workspace</div><div class="cat on">Repo hosts</div><div class="cat">Agents</div><div class="cat">App</div><div class="cat">Usage</div><div class="cat">Diagnostics</div></div>
+  <div class="content">
+    <div class="head"><h3>Repo hosts</h3><p>The GitLab and GitHub hosts the Repos view searches and clones from.</p></div>
+    <div class="surface"><header><span class="hud">Repo hosts</span></header><div class="body">
+      <div class="row"><span class="dot"></span><span class="mono">gitlab.example.com</span><span class="badge">GitLab</span><span class="muted small">glab signed in as jprill</span></div>
+      <div class="row"><span class="dot"></span><span class="mono">github.com</span><span class="badge">GitHub</span><span class="muted small">gh signed in as jprill</span></div>
+    </div></div>
+    <div class="surface"><header><span class="hud">Agent account · gitlab.example.com</span><span class="row small"><span class="dot off"></span>Agents post as you</span></header><div class="body">
+      <p class="desc">Everything an agent does on gitlab.example.com shows as <b>jprill</b>, because its tools use your token. Give agents an account of their own and they talk to GitLab as that bot instead; its role decides what they may do.</p>
+      <div class="row"><span class="btn primary">Set up an agent account…</span><span class="btn link small">How to create a project or group access token</span></div>
+    </div></div>
+    <div class="surface"><header><span class="hud">Agent account · github.com</span><span class="row small"><span class="dot off"></span>Agents post as you</span></header><div class="body"><p class="desc">A bot on GitHub needs a GitHub App or a second account; a fine-grained token still posts as you. Until then the signature marks what agents write.</p></div></div>
+    <div class="surface"><header><span class="hud">Signature</span><span class="row small"><span class="dot"></span>On</span></header><div class="body">
+      <p class="desc">Agents end every comment, reply and merge request description they write on any repo host with this line, also on github.com, where they still post as you.</p>
+      <div class="input mono">🤖 AI review · requested by @jprill</div>
+    </div></div>
+  </div></div>
+
+  <section class="prose"><span class="hud">Frame 2 · setting it up</span><h2>Paste the token, Trackwall checks it before saving</h2>
+    <p class="lede">The token goes straight to the daemon, which asks the repo host who owns it. Nothing is saved until the check passes.</p></section>
+  <div class="window"><div class="rail"></div><div class="cats"><div class="cat">Get started</div><div class="cat">Workspace</div><div class="cat on">Repo hosts</div><div class="cat">Agents</div><div class="cat">App</div><div class="cat">Usage</div><div class="cat">Diagnostics</div></div>
+  <div class="content">
+    <div class="surface"><header><span class="hud">Agent account · gitlab.example.com</span></header><div class="body">
+      <ol class="steps">
+        <li>In GitLab open your group or project › Settings › Access tokens.</li>
+        <li>Name it as the account should show, for example <span class="mono">jprill.ai</span>; role Reporter; scope <span class="mono">api</span> only; an expiry date.</li>
+        <li>Paste it below.</li>
+      </ol>
+      <div class="row"><span class="input mono">glpat-••••••••••••••••••••</span><span class="btn">Check</span></div>
+      <div class="note ok"><span class="dot"></span><div><b>Posts as @jprill.ai</b> (bot account of a group access token)</div></div>
+      <dl class="kv">
+        <dt>Scopes</dt><dd><span class="badge">api</span></dd>
+        
+        <dt>Expires</dt><dd>2027-05-31 (in 179 days)</dd>
+        <dt>Kept</dt><dd>encrypted with your age key, in <span class="mono">mise.toml</span> of the projects folder</dd>
+      </dl>
+      <span class="label">Which variables the agent's GitLab tools read</span>
+      <p class="desc">Sessions get this token under these names instead of yours. glab reads <span class="mono">GITLAB_TOKEN</span>; most GitLab MCP servers read <span class="mono">GITLAB_PERSONAL_ACCESS_TOKEN</span>.</p>
+      <div class="row"><span class="badge">GITLAB_TOKEN</span><span class="badge">GITLAB_PERSONAL_ACCESS_TOKEN</span><span class="btn ghost small">+ Add</span></div>
+      <div class="row"><span class="btn primary">Save</span><span class="btn ghost">Cancel</span></div>
+    </div></div>
+  </div></div>
+
+  <section class="prose"><span class="hud">Frame 3 · what the check refuses or warns about</span><h2>A token that would not help, or would do more than it should</h2></section>
+  <div class="window"><div class="rail"></div><div class="cats"><div class="cat on">Repo hosts</div></div>
+  <div class="content">
+    <div class="surface"><header><span class="hud">Agent account · gitlab.example.com</span><span class="row small"><span class="dot warn"></span>Needs attention</span></header><div class="body">
+      <div class="note bad"><span class="dot bad"></span><div><b>This token is yours.</b> It belongs to @jprill, so comments would still show as you. Create a project or group access token instead. <span class="muted">(Not saved.)</span></div></div>
+      <div class="note bad"><span class="dot bad"></span><div><b>Too much power.</b> The token has <span class="mono">sudo</span> and <span class="mono">admin_mode</span>. An agent needs only <span class="mono">api</span>. <span class="muted">(Not saved.)</span></div></div>
+      <div class="note"><span class="dot warn"></span><div><b>Expires in 6 days</b> (2026-12-09). Create a new one and paste it here; Doctor reminds you too.</div></div>
+      <div class="row"><span class="btn">Replace token…</span><span class="btn">Check again</span><span class="btn ghost">Remove</span></div>
+    </div></div>
+  </div></div>
+
+  <section class="prose"><span class="hud">Frame 4 · where it shows afterwards</span><h2>The session says whose name it writes under, and the comment carries the signature</h2></section>
+  <div class="session"><span class="hud">Session · shop/orders review</span><span class="row small"><span class="dot"></span>12 variables from mise</span><span class="row small"><span class="badge">writes on gitlab.example.com as jprill.ai</span></span><span class="muted small" style="margin-left:auto">claude-sonnet-4.5</span></div>
+  <div class="mr">
+    <span class="hud">gitlab.example.com · shop/orders · !418 · Changes</span>
+    <div class="comment"><div class="avatar">AI</div><div style="flex:1">
+      <div class="who"><b>jprill.ai</b><span class="badge">bot</span> <span class="muted small">commented on OrderService.java line 88 · just now</span></div>
+      <p>The retry loop swallows <span class="mono">TimeoutException</span> and returns an empty order, so the caller cannot tell a timeout from “no order”. Rethrow after the last attempt or return a result type.</p>
+      <div class="sig">🤖 AI review · requested by @jprill</div>
+    </div></div>
+    <div class="comment"><div class="avatar me">JP</div><div style="flex:1">
+      <div class="who"><b>Jakub P.</b> <span class="muted small">replied · just now</span></div>
+      <p>Agree, please fix before merge.</p>
+    </div></div>
+  </div>
+</main>
+</body>
+</html>

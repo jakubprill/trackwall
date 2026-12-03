@@ -21,17 +21,26 @@ export type MiseCliResult =
   /** mise exceeded the time or output limit and was ended. */
   | { kind: "failed"; message: string };
 
+/**
+ * `input` goes to mise's stdin and nothing else does: a secret is passed this way (`mise set --stdin`, ADR-309), never as
+ * an argument, which other programs on the computer can read.
+ */
 export function runMiseCli(
   command: readonly string[],
   args: readonly string[],
   cwd: string,
   env: NodeJS.ProcessEnv,
   timeoutMs = TIMEOUT_MS,
+  input: string | null = null,
 ): Promise<MiseCliResult> {
   const [program, ...pre] = command;
   if (program === undefined) throw new Error("empty mise command");
   return new Promise((resolve) => {
-    const child = spawn(program, [...pre, ...args], { cwd, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(program, [...pre, ...args], { cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    // An empty stdin without `input`, as before. A mise that ends before reading its input closes the pipe; that error
+    // is the exit code's to report.
+    child.stdin.on("error", () => undefined);
+    child.stdin.end(input ?? "");
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let size = 0;

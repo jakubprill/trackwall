@@ -133,7 +133,7 @@ describe("what works in the repo folder itself", () => {
       stuck: null,
       task: null,
       dialog: null,
-      environment: { variables: [], secrets: [], agentSecrets: [], profile: null, problem: null },
+      environment: { variables: [], secrets: [], agentSecrets: [], profile: null, identities: [], problem: null },
       view: "terminal",
       readRequest: null,
       copyRequest: null,

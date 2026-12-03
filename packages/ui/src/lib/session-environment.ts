@@ -16,11 +16,13 @@ export interface SessionEnvironmentLines {
   hidden: readonly string[];
   /** The variables that are not secrets. */
   other: readonly string[];
+  /** Whose name the agent's GitLab tools write under (ADR-309), `gitlab.example.com as jprill.ai`; `null` for the user's own. */
+  writesAs: string | null;
   problem: string | null;
 }
 
 export function sessionEnvironmentLines(environment: SessionEnvironment): SessionEnvironmentLines | null {
-  const { variables, secrets, agentSecrets, problem, profile } = environment;
+  const { variables, secrets, agentSecrets, problem, profile, identities } = environment;
   if (variables.length === 0 && problem === null && profile === null) return null;
   const counted = `${countLabel(variables.length, { one: "variable", other: "variables" })} from mise`;
   const summary = profile === null ? counted : `${counted}, profile ${profile}`;
@@ -31,6 +33,7 @@ export function sessionEnvironmentLines(environment: SessionEnvironment): Sessio
     shared: agentSecrets,
     hidden: secrets.filter((name) => !agentSecrets.includes(name)),
     other: variables.filter((name) => !secrets.includes(name)),
+    writesAs: identities.length === 0 ? null : identities.map((i) => `${i.host} as ${i.account}`).join(", "),
     problem,
   };
 }

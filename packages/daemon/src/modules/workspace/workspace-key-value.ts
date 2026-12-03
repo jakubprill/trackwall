@@ -1,4 +1,5 @@
 import {
+  type AgentIdentities,
   type AgentSecrets,
   type AlwaysAllowedTools,
   type AutoReviewSettings,
@@ -31,6 +32,8 @@ export interface WorkspaceKeyValues {
   repoHosts: RepoHost[];
   starredRepos: StarredRepos;
   serverCheck: boolean;
+  agentIdentity: AgentIdentities;
+  agentSignature: string | null;
   toolPermissions: ToolPermissionRules;
   alwaysAllow: AlwaysAllowedTools;
   agentSecrets: AgentSecrets;
@@ -62,6 +65,8 @@ export const workspaceKeyValue: { [K in WorkspaceKey]: (value: WorkspaceKeyValue
   repoHosts: (hosts) => (hosts.length === 0 ? "none" : hosts.map((h) => h.host).join(", ")),
   starredRepos: (ids) => (ids.length === 0 ? "none" : ids.join(", ")),
   serverCheck: (on) => (on ? "every 15 minutes" : "off"),
+  agentIdentity: (ids) => (ids.length === 0 ? "none" : ids.map((i) => `${i.host} as ${i.account}`).join(", ")),
+  agentSignature: (signature) => signature ?? "none",
   toolPermissions: (rules) => (rules.length === 0 ? "none" : countLabel(rules.length, { one: "rule", other: "rules" })),
   alwaysAllow: (tools) => (tools.length === 0 ? "none" : countLabel(tools.length, { one: "tool", other: "tools" })),
   agentSecrets: (names) => (names.length === 0 ? "none" : names.join(", ")),

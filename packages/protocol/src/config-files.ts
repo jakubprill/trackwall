@@ -55,6 +55,7 @@ export type ConfigWriter = "you" | "trackwall" | "copilot-cli";
 
 /** A page of the documentation site, as its path under `features/` (`apps/docs/features/<page>.md`). */
 export type DocsPage =
+  | "agent-identity"
   | "approvals"
   | "auto-review"
   | "config-files"
@@ -388,6 +389,8 @@ export const WorkspaceKey = z.enum([
   "repoHosts",
   "starredRepos",
   "serverCheck",
+  "agentIdentity",
+  "agentSignature",
   "toolPermissions",
   "alwaysAllow",
   "sandbox",
@@ -426,6 +429,16 @@ export const WORKSPACE_KEYS: Record<WorkspaceKey, WorkspaceKeyInfo> = {
   serverCheck: {
     purpose: "Whether Trackwall asks your repos' servers every 15 minutes for commits you have not fetched.",
     docs: "repos",
+    settings: "repo-hosts",
+  },
+  agentIdentity: {
+    purpose: "The account agents talk to a GitLab host as instead of you, and the variables sessions get its token under.",
+    docs: "agent-identity",
+    settings: "repo-hosts",
+  },
+  agentSignature: {
+    purpose: "The line agents end every comment, reply and merge request description they write on a repo host with.",
+    docs: "agent-identity",
     settings: "repo-hosts",
   },
   toolPermissions: { purpose: "Which tools sessions may use without asking you.", docs: "approvals", settings: null },

@@ -127,7 +127,7 @@ function session(fields: Partial<Session>): Session {
     stuck: null,
     task: null,
     dialog: null,
-    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, problem: null },
+    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, identities: [], problem: null },
     view: "terminal",
     readRequest: null,
     copyRequest: null,

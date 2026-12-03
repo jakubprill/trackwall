@@ -70,6 +70,7 @@ describe.skipIf(process.versions.bun === undefined)(
         secrets: ["GITLAB_TOKEN", "JIRA_KEY"],
         agentSecrets: ["JIRA_KEY"],
         profile: null,
+        identities: [],
         problem: null,
       });
       window.attachment.detach();
@@ -288,6 +289,7 @@ describe.skipIf(process.versions.bun === undefined)(
           secrets: ["COPILOT_PROVIDER_API_KEY", "COPILOT_PROVIDER_BASE_URL"],
           agentSecrets: [],
           profile: "byok",
+          identities: [],
           problem: null,
         });
         expect(window.text()).toContain("Argument: --secret-env-vars=COPILOT_PROVIDER_API_KEY,COPILOT_PROVIDER_BASE_URL");

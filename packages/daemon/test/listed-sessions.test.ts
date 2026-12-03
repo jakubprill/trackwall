@@ -66,7 +66,7 @@ function makeList(running: (owner: string) => boolean = () => true) {
 }
 
 function add(list: ListedSessions, session: AgentSession): void {
-  list.add({ session, miseEnv: MISE, mise: sessionMiseLaunch(MISE, {}, []) });
+  list.add({ session, miseEnv: MISE, mise: sessionMiseLaunch(MISE, {}, [], []) });
 }
 
 describe("listed sessions", () => {
@@ -173,8 +173,8 @@ describe("listed sessions", () => {
     add(list, fakeSession("s1"));
     const now: SessionMiseEnv = { ...MISE, vars: { MAVEN_OPTS: "-Xmx4g" } };
 
-    expect(list.environmentChange("s1", MISE, sessionMiseLaunch(MISE, {}, []))).toBeNull();
-    expect(list.environmentChange("s1", now, sessionMiseLaunch(now, {}, []))).toMatchObject({ changed: ["MAVEN_OPTS"] });
+    expect(list.environmentChange("s1", MISE, sessionMiseLaunch(MISE, {}, [], []))).toBeNull();
+    expect(list.environmentChange("s1", now, sessionMiseLaunch(now, {}, [], []))).toMatchObject({ changed: ["MAVEN_OPTS"] });
     list.close();
   });
 
@@ -185,7 +185,7 @@ describe("listed sessions", () => {
 
     list.remove(session);
 
-    expect(list.environmentChange("s1", MISE, sessionMiseLaunch(MISE, {}, []))).toBeNull();
+    expect(list.environmentChange("s1", MISE, sessionMiseLaunch(MISE, {}, [], []))).toBeNull();
     list.close();
   });
 });

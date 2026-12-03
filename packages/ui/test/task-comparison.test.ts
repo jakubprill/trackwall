@@ -57,7 +57,7 @@ function session(model: string | null, modelInUse: string | null): Session {
     stuck: null,
     task: "first",
     dialog: null,
-    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, problem: null },
+    environment: { variables: [], secrets: [], agentSecrets: [], profile: null, identities: [], problem: null },
     view: "terminal",
     readRequest: null,
     copyRequest: null,

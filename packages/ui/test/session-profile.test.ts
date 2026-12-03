@@ -28,7 +28,7 @@ function session(id: string, profile: string | null, run: Session["run"] = runni
     stuck: null,
     task: null,
     dialog: null,
-    environment: { variables: [], secrets: [], agentSecrets: [], profile, problem: null },
+    environment: { variables: [], secrets: [], agentSecrets: [], profile, identities: [], problem: null },
     view: "terminal",
     readRequest: null,
     copyRequest: null,

@@ -38,6 +38,12 @@ export interface WhatsNewEntry {
  */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "agent-account-and-signature",
+    title: "Agents write on GitLab under their own name",
+    text: "Paste a project or group access token in Agent account, and agents comment and reply on GitLab as its bot instead of you; Signature adds a line of yours to everything they write there and on GitHub.",
+    show: { place: { kind: "settings", category: "repo-hosts" } },
+  },
+  {
     id: "repo-session-no-approvals",
     title: "No approvals in a repo session",
     text: "A session in a repo's own working copy can run without approvals: Trackwall first saves every file there as a checkpoint you can restore once it has ended, and refuses git push, reset, clean, checkout, restore, switch, stash and rebase.",
@@ -60,12 +66,6 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     title: "The app reconnects to a restarted dev container",
     text: "With the dev container saved under Daemon in a container, the app reads Trackwall's new token from the container after it restarts and reconnects by itself, without pasting an address.",
     show: { place: { kind: "settings", category: "app" } },
-  },
-  {
-    id: "monorepo-package-mise-tasks",
-    title: "mise tasks of monorepo packages",
-    text: "A package folder with its own mise.toml now has its own box in a repo's mise tasks, and Run starts its tasks in that folder; agents run them as //<package>:<task>.",
-    show: { place: { kind: "view", view: "repos" } },
   },
   {
     id: "tips",

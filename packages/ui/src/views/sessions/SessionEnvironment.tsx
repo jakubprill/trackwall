@@ -26,6 +26,12 @@ export function SessionEnvironment({ environment }: { environment: Environment |
           {lines.summary}
           {open ? <ChevronUp className="size-3" aria-hidden /> : <ChevronDown className="size-3" aria-hidden />}
         </button>
+        {lines.writesAs && (
+          <span className="text-muted-foreground min-w-0 truncate">
+            {"· writes on "}
+            <span className="text-foreground">{lines.writesAs}</span>
+          </span>
+        )}
         {!open && lines.hidden.length > 0 && (
           <span className="text-muted-foreground min-w-0 truncate">
             {"· hidden from the agent's tools: "}

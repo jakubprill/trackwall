@@ -414,3 +414,25 @@ describe("Copilot CLI session instructions (ADR-46)", () => {
     });
   });
 });
+
+describe("what the agent writes on repo hosts (ADR-309)", () => {
+  function instructions(writing: { signature: string | null; identities: { host: string; account: string }[] }): string {
+    const sessionDir = mkdtempSync(join(tmpdir(), "trackwall-instructions-"));
+    writeSessionInstructions(sessionDir, "0.3.0", { kind: "repo", repo: "shop" }, NO_KNOWLEDGE, false, writing);
+    return readFileSync(join(sessionDir, "instructions", "trackwall.instructions.md"), "utf8");
+  }
+
+  test("a signature and an identity tell the agent how to sign and whose name it writes under", () => {
+    const text = instructions({
+      signature: "🤖 AI review · requested by @jprill",
+      identities: [{ host: "gitlab.example.com", account: "jprill.ai" }],
+    });
+    expect(text).toContain(
+      "## Writing on GitLab and GitHub\n\n- On gitlab.example.com your GitLab tools act as jprill.ai, an account the user made for agents, so what you write there shows under that name. Use the token your tools already have; never ask for or use another one.\n- End every comment, reply, review and merge request description you write on GitLab or GitHub with this line, as its last paragraph, exactly as it is:\n\n  🤖 AI review · requested by @jprill\n",
+    );
+  });
+
+  test("without either the section is left out, so a session pays for no words", () => {
+    expect(instructions({ signature: null, identities: [] })).not.toContain("Writing on GitLab and GitHub");
+  });
+});
