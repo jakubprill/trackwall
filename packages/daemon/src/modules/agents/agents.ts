@@ -624,18 +624,20 @@ export class Agents {
     if (!hook.success) throw new DomainError("not_found", `no hook ${event}`);
     const record = appendHookRecord(sessionHooksFile(this.#deps.home, id), hook.data, payload);
     const session = this.#sessions.find(id);
-    if (hook.data === "userPromptSubmitted" && session?.task) this.#takeFirstMessage(session.task, payload);
+    if (hook.data === "userPromptSubmitted" && session) this.#promptSubmitted(session, payload);
     return session?.hookOutput(record) ?? {};
   }
 
   /**
-   * An empty task's first message (ADR-307) from the payload of its session's `userPromptSubmitted`, which the hook
-   * record leaves out (it may hold a secret): Copilot CLI sends it with every prompt, in both views. Only the first one
-   * of an empty task counts; the task keeps any prompt it has.
+   * The prompt in the payload of a session's `userPromptSubmitted`, which the hook record leaves out (it may hold a
+   * secret): Copilot CLI sends it with every prompt, in both views. The session titles its window with it (§4.4), and an
+   * empty task takes its first one as its first message (ADR-307); the task keeps any prompt it has.
    */
-  #takeFirstMessage(task: string, payload: string): void {
+  #promptSubmitted(session: AgentSession, payload: string): void {
     const submitted = SubmittedPrompt.safeParse(payload);
-    if (submitted.success) this.#tasks.takeFirstMessage(task, submitted.data.prompt);
+    if (!submitted.success) return;
+    session.promptSubmitted(submitted.data.prompt);
+    if (session.task) this.#tasks.takeFirstMessage(session.task, submitted.data.prompt);
   }
 
   /** A task proposal from session `caller` (`null`: an agent outside Trackwall) in a repo from the projects folder (ADR-39). */

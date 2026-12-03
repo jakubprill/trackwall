@@ -417,6 +417,17 @@ describe("a task in the conversation view with the real Copilot CLI (ADR-137)", 
     await agents.stop(session);
   });
 
+  test("Copilot CLI titles a task's conversation with its prompt, line breaks and all, which the session's window title shows in one line", async () => {
+    const { agents } = daemon.facade;
+    model.reply({ text: "Starting on the merge request." });
+    const task = await agents.createTask("shop", "## Goal\nMR !51 (branch `origin/fix`)", { view: "conversation", model: TASK_MODEL });
+    const session = taskSessionOf(task.id);
+    const done = await endOfTurn(session);
+
+    expect(done.windowTitle).toBe("Goal · MR !51 (branch origin/fix)");
+    await agents.stop(session);
+  });
+
   test("an empty task opens an empty conversation, and the user's first message there becomes the task's prompt through the userPromptSubmitted hook (ADR-307)", async () => {
     const { agents } = daemon.facade;
     const task = await agents.createTask("shop", EMPTY_TASK_PROMPT, { view: "conversation", model: TASK_MODEL });

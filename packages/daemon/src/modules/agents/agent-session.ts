@@ -33,6 +33,8 @@ export interface AgentSession {
   deliverNow(): void;
   /** What a hook of the session answers (ADR-85; the supervisor's situation, ADR-148). */
   hookOutput(record: CopilotHookRecord | undefined): CopilotHookOutput;
+  /** The text of a prompt Copilot CLI took (`userPromptSubmitted`), which its hook record leaves out (it may hold a secret). */
+  promptSubmitted(prompt: string): void;
   answerDialog(id: string, answer: DialogAnswer): void;
   dispose(): void;
 }

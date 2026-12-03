@@ -383,6 +383,10 @@ export class LiveSession implements AgentSession {
    * turn: the turn it ends is not reported as ended. A turn a block started that ends with the prompt still unread
    * leaves it to the typed prompt once the input box is back. No dialog check as in `#typePrompt`: a block sends no keys.
    */
+  promptSubmitted(prompt: string): void {
+    this.#state.promptSubmitted(prompt);
+  }
+
   hookOutput(record: CopilotHookRecord | undefined): CopilotHookOutput {
     // The hooks file is closed once the exit was seen; a late hook changes nothing.
     if (this.#finished) return {};

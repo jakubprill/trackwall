@@ -38,6 +38,16 @@ function cloneOnFeatureBranch(): { dir: string; mainCommit: string } {
   return { dir, mainCommit };
 }
 
+/** Waits until no git process has started for `QUIET_MS`: the daemon's own reading in the background is over. */
+async function untilGitQuiet(): Promise<void> {
+  const QUIET_MS = 300;
+  let seen = -1;
+  while (gitProcessesStarted() !== seen) {
+    seen = gitProcessesStarted();
+    await new Promise((r) => setTimeout(r, QUIET_MS));
+  }
+}
+
 /** The task's only session; a task does not know its session, the session points to the task. */
 function sessionOf(agents: Agents, task: string): string {
   const [session, ...more] = agents.sessions().sessions.filter((s) => s.task === task);
@@ -401,6 +411,12 @@ describe.skipIf(process.versions.bun === undefined)("agent tasks in a worktree (
     const second = await agents.createTask("shop", "add a login test");
     const third = await agents.createTask("shop", "fix the README");
     const elsewhere = await agents.createTask("warehouse", "change login in the warehouse");
+    // Each task's session takes its prompt with `userPromptSubmitted`, at whose turn start the daemon reads the worktree
+    // for a round (ADR-168) with git of its own: the count below starts once that is over.
+    for (const task of [first, second, third, elsewhere]) {
+      await waitFor(agents, sessionOf(agents, task.id), (s) => s.state?.reason === "hook userPromptSubmitted", "the task's prompt");
+    }
+    await untilGitQuiet();
 
     writeFileSync(join(first.worktree, "src", "login.ts"), "export const login = 2;\n");
     writeFileSync(join(first.worktree, "notes.md"), "plan\n");

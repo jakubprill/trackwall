@@ -145,3 +145,32 @@ describe("the main agent waiting for its background agents (ADR-254)", () => {
     expect(states(session.key("interrupt"))).toEqual(["Input key interrupt"]);
   });
 });
+
+describe("the window title (§4.4)", () => {
+  const titleOsc = (text: string) => `\x1b]0;${text}\x07`;
+
+  test("a title Copilot CLI made from a prompt of several lines, which it glues together, shows the prompt's lines apart", () => {
+    const session = new CopilotSessionState({ now: () => 0, staleAfterMs: 60_000, promptOnStart: true, program: null });
+    session.promptSubmitted("## Goal\nMR !5171 (branch `origin/fix`)\n\n- keep the tests");
+    session.output(titleOsc("## GoalMR !5171 (branch `origin/fix`)- keep the tests - GitHub Copilot"));
+
+    expect(session.windowTitle).toBe("Goal · MR !5171 (branch origin/fix) · keep the tests - GitHub Copilot");
+  });
+
+  test("the title can come before the prompt's hook", () => {
+    const session = new CopilotSessionState({ now: () => 0, staleAfterMs: 60_000, promptOnStart: false, program: null });
+    session.output(titleOsc("## GoalMR !5171 - GitHub Copilot"));
+    session.promptSubmitted("## Goal\nMR !5171");
+
+    expect(session.windowTitle).toBe("Goal · MR !5171 - GitHub Copilot");
+  });
+
+  test("a title that is not made from the first prompt stays as Copilot CLI set it", () => {
+    const session = new CopilotSessionState({ now: () => 0, staleAfterMs: 60_000, promptOnStart: false, program: null });
+    session.promptSubmitted("## Goal\nMR !5171");
+    session.promptSubmitted("## Other\nwork");
+    session.output(titleOsc("Fixing the ## login - GitHub Copilot"));
+
+    expect(session.windowTitle).toBe("Fixing the ## login - GitHub Copilot");
+  });
+});

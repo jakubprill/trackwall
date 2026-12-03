@@ -163,7 +163,9 @@ function framedBox(ruled: readonly string[]): string[] {
   return [`╻${"▄".repeat(width - 1)}`, "┃", `╹${"▀".repeat(width - 1)}`, footer];
 }
 const promptBox = process.env.COPILOT_PROMPT_FRAME === "1" && PROMPT_FRAME_LAYOUT === "framed" ? framedBox(real.promptBox) : real.promptBox;
-const title = (text: string) => process.stdout.write(`\x1b]0;${text}\x07`);
+/** Like Copilot CLI (`copilot-session.contract.ts`): a prompt's line breaks and other control characters are deleted from the title. */
+const title = (text: string) =>
+  process.stdout.write(`\x1b]0;${[...text].filter((ch) => (ch.codePointAt(0) ?? 0) >= 0x20 && ch !== "\x7f").join("")}\x07`);
 const draw = (lines: readonly string[]) => process.stdout.write(`${lines.join("\r\n")}\r\n`);
 
 /** Copilot CLI's tab bar, which stays on the first line above an approval box cut by a short terminal. */
@@ -316,11 +318,13 @@ function begin(): void {
   if (initialPrompt !== undefined || resumes) recordModelChange(sessionId);
   draw(promptBox);
   started = initialPrompt !== undefined;
-  if (started) {
+  if (initialPrompt !== undefined) {
     keepConversation();
-    // Copilot CLI sends a prompt given at the start to the model at once, like a typed one.
+    // Copilot CLI sends a prompt given at the start to the model at once, like a typed one, with its hook and its title
+    // (`copilot-session.contract.ts`).
     recordUsage(sessionId);
-    replay([startHook]);
+    replay([startHook, promptHook], initialPrompt);
+    for (const turnTitle of turnTitles) title(turnTitle.replaceAll(PROMPT_PLACEHOLDER, initialPrompt));
   }
 }
 
