@@ -71,6 +71,21 @@ describe("a checkpoint of a repo's working copy", () => {
     expect(existsSync(join(repo, "build", "out.bin"))).toBe(true);
   });
 
+  test("restored with core.autocrlf on, as on Windows, brings back every file's line endings byte for byte", async () => {
+    const repo = makeRepo({ "README.md": "# shop\n" }, "shop");
+    gitIn(repo, "config", "core.autocrlf", "true");
+    writeFileSync(join(repo, "README.md"), "# shop\nwith LF\n");
+    writeFileSync(join(repo, "windows.md"), "# made on Windows\r\nwith CRLF\r\n");
+    const start = await takeCheckpoint(repo, SESSION, "start", scratch());
+    writeFileSync(join(repo, "README.md"), "the agent's\n");
+    writeFileSync(join(repo, "windows.md"), "the agent's\r\n");
+
+    await restoreCheckpoint(repo, SESSION, start.commit, "before-restore-1", scratch());
+
+    expect(readFileSync(join(repo, "README.md"), "utf8")).toBe("# shop\nwith LF\n");
+    expect(readFileSync(join(repo, "windows.md"), "utf8")).toBe("# made on Windows\r\nwith CRLF\r\n");
+  });
+
   test("dropped, every checkpoint of the session leaves the repo and those of another session stay", async () => {
     const repo = shopWithWork();
     const other = "0b6c9e1a-7d2f-4c3b-8e5a-9f1d2c3b4a5e";
