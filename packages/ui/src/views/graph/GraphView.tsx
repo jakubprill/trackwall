@@ -1,4 +1,4 @@
-import { type CardWarmupProgress, graphApi, type SessionList, type Task } from "@trackwall/protocol";
+import { type CardWarmupProgress, graphApi, type SessionList, type Task, taskName } from "@trackwall/protocol";
 import { RefreshCw } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { ErrorWithRetry } from "@/components/ErrorWithRetry";
@@ -13,7 +13,7 @@ import { repoProblems } from "@/lib/graph-labels";
 import { layoutGraph } from "@/lib/graph-layout";
 import { GRAPH_PACE } from "@/lib/repo-watch";
 import { repoService } from "@/lib/service-state";
-import { type SessionSelection, taskName } from "@/lib/session-entries";
+import type { SessionSelection } from "@/lib/session-entries";
 import { IMPACT_POLL_MS, impactRings } from "@/lib/task-impact";
 import { useCardWarmup } from "@/lib/use-card-warmup";
 import { useReadiness } from "@/lib/use-readiness";

@@ -5,9 +5,11 @@ import {
   type AgentTaskChanges,
   type ChangedFile,
   type CreatedChange,
+  EMPTY_TASK_PROMPT,
   firstAttempt,
   HANDED_TO_SUPERVISOR,
   type IncludedFiles,
+  isEmptyTask,
   type JavaNavigationStatus,
   mayHandToSupervisor,
   noIncludedFiles,
@@ -18,6 +20,7 @@ import {
   type ReproTest,
   type Session,
   type SessionView,
+  TASK_PROMPT_MAX,
   TASK_SUMMARY_MAX_FILES,
   type Task,
   type TaskApprovals,
@@ -134,30 +137,36 @@ interface RunSettingsGuard {
   snapshot: Readonly<Record<string, string>> | null;
 }
 
+/** Where a task's session runs and the arguments of every start of it, whatever its view. */
+type TaskPlace = { repo: string; cwd: string; task: string; args: readonly string[] };
+
 /**
  * A start of a task's session in its view (ADR-137), with the model and approvals arguments: in a terminal the
  * arguments also carry the prompt (then `promptOnStart`) or a resume; in the conversation view the prompt is the first
  * message of a new conversation, or the conversation to go on with is loaded.
  */
-export type TaskLaunch = { repo: string; cwd: string; task: string; args: readonly string[] } & (
-  | {
-      view: "terminal";
-      promptOnStart: boolean;
-      lspServers: Record<string, LspServer>;
-      /** Copilot CLI's id of the conversation, the task's id that `--session-id` and `--resume` name, not the session's. */
-      conversation: string;
-    }
-  | {
-      view: "conversation";
-      load: string | undefined;
-      firstMessage: string | undefined;
-      /**
-       * The mode the agent switches to before the first message: Plan while its plan waits for approval, Agent once the
-       * plan is approved, as Copilot CLI loads a conversation in the mode it was left in (ADR-229); `undefined` without a plan.
-       */
-      mode: string | undefined;
-    }
-);
+export type TaskLaunch = TaskPlace &
+  (
+    | {
+        view: "terminal";
+        promptOnStart: boolean;
+        /** Whether Copilot CLI already has the conversation: not for an empty task before its first message (ADR-307). */
+        hasConversation: boolean;
+        lspServers: Record<string, LspServer>;
+        /** Copilot CLI's id of the conversation, the task's id that `--session-id` and `--resume` name, not the session's. */
+        conversation: string;
+      }
+    | {
+        view: "conversation";
+        load: string | undefined;
+        firstMessage: string | undefined;
+        /**
+         * The mode the agent switches to before the first message: Plan while its plan waits for approval, Agent once the
+         * plan is approved, as Copilot CLI loads a conversation in the mode it was left in (ADR-229); `undefined` without a plan.
+         */
+        mode: string | undefined;
+      }
+  );
 
 /** Copilot CLI sessions from `Agents`, in which tasks run. */
 interface TaskSessions {
@@ -418,6 +427,8 @@ export class AgentTasks {
     if (javaNavigation) this.#deps.javaNavigation.assertCanStart(sessionView, "a task");
     // Copilot CLI's Plan mode is a mode of its ACP session; a terminal has no way for the daemon to switch it (ADR-229).
     if (planFirst && sessionView !== "conversation") throw new DomainError("bad_request", "Plan first needs the conversation view (Chat)");
+    // The plan's first message asks to plan the prompt, which an empty task has yet to get (ADR-307).
+    if (planFirst && prompt === EMPTY_TASK_PROMPT) throw new DomainError("bad_request", "Plan first needs a prompt");
     const sandbox = await this.#deps.sandbox(approvals);
     const repoDir = await this.#deps.repos.repoPath(repo);
     const base = retry?.base ?? (await asRepoUnavailable(repo, this.#deps.vcs.defaultBase(repoDir)));
@@ -896,6 +907,18 @@ export class AgentTasks {
    */
   setSummaries(id: string, report: ReportedSummary, readyToClose: boolean): Task[] {
     return this.worksOn(id).map((part) => this.setSummary(part, report, readyToClose));
+  }
+
+  /**
+   * The first message the user sent an empty task (ADR-307), from the `userPromptSubmitted` hook of its session,
+   * becomes its prompt, cut to a prompt's length, so the task is named, journaled and retried by it as if it were
+   * typed on the form. A task that is gone or already has a prompt keeps what it has.
+   */
+  takeFirstMessage(id: string, message: string): void {
+    const task = this.#tasks.find((t) => t.id === id);
+    const prompt = message.trim().slice(0, TASK_PROMPT_MAX);
+    if (task === undefined || !isEmptyTask(task) || prompt === EMPTY_TASK_PROMPT) return;
+    this.#save(this.#tasks.map((t) => (t.id === id ? { ...task, prompt } : t)));
   }
 
   /**
@@ -1473,27 +1496,41 @@ export class AgentTasks {
       // changes Copilot CLI recognises, not a script that writes (ADR-229 addendum).
       args: [...modelArgs(task.model), ...approvalArgs(task.plan === "planning" ? "ask" : task.approvals), ...sandboxArgs],
     };
-    if (task.view === "terminal") {
-      // `=` instead of a separate argument, so that a prompt starting with `-` is not a Copilot CLI option.
-      const args = start === "new" ? [`--session-id=${task.id}`, `--interactive=${task.prompt}`] : [`--resume=${task.id}`];
-      const lspServers = await this.#lspServers(task);
-      await this.#deps.sessions.launch({
-        ...place,
-        view: "terminal",
-        args: [...place.args, ...args],
-        promptOnStart: start === "new",
-        lspServers,
-        conversation: task.id,
-      });
-      return;
-    }
+    // An empty task has no conversation until the user's first message gives it its prompt (ADR-307), so every start
+    // before that is a new one, under the same id, as a session without a conversation resumes (ADR-100).
+    const begin = isEmptyTask(task) ? "new" : start;
+    if (task.view === "terminal") await this.#launchTerminal(task, place, begin);
+    else await this.#launchConversation(task, place, begin, message);
+  }
+
+  /** `#launch` in a terminal, with the prompt in the arguments of a new conversation, none for an empty task (ADR-307). */
+  async #launchTerminal(task: KnownTask, place: TaskPlace, start: "new" | "resume"): Promise<void> {
+    const empty = isEmptyTask(task);
+    // `=` instead of a separate argument, so that a prompt starting with `-` is not a Copilot CLI option.
+    const opening = empty ? [] : [`--interactive=${task.prompt}`];
+    const args = start === "new" ? [`--session-id=${task.id}`, ...opening] : [`--resume=${task.id}`];
+    const lspServers = await this.#lspServers(task);
+    await this.#deps.sessions.launch({
+      ...place,
+      view: "terminal",
+      args: [...place.args, ...args],
+      promptOnStart: start === "new" && !empty,
+      hasConversation: !empty,
+      lspServers,
+      conversation: task.id,
+    });
+  }
+
+  /** `#launch` in the conversation view, with `message` as the first message after a loaded conversation. */
+  async #launchConversation(task: KnownTask, place: TaskPlace, start: "new" | "resume", message: string | undefined): Promise<void> {
     // Only a hand-edited `tasks.json` gets here with Java navigation, which `#create` refuses in this view.
     if (task.javaNavigation) this.#deps.log(`task ${task.id} starts without Java navigation: it needs a terminal`);
     // A task whose first start never learned its conversation's id starts the conversation again from the prompt.
     const load = start === "resume" ? (task.conversation ?? undefined) : undefined;
     // A plan that waits for approval is written in Plan mode at every start, a resume and a restart included (ADR-229).
     const planning = task.plan === "planning";
-    const opening = planning ? planFirstMessage(task.prompt) : task.prompt;
+    // An empty task (ADR-307) opens without a message: the user writes the first one.
+    const opening = isEmptyTask(task) ? undefined : planning ? planFirstMessage(task.prompt) : task.prompt;
     const firstMessage = load === undefined ? opening : message;
     const mode = planning ? PLAN_MODE : task.plan === "approved" ? AGENT_MODE : undefined;
     const conversation = await this.#deps.sessions.launch({ ...place, view: "conversation", load, firstMessage, mode });

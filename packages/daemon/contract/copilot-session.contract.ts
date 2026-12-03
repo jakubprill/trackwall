@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import {
   agentsApi,
   alwaysAllowable,
+  EMPTY_TASK_PROMPT,
   MCP_SERVER_NAME,
   mcpTools,
   promptBoxText,
@@ -737,6 +738,26 @@ describe("an agent task with the real Copilot CLI", () => {
     expect(first?.lastUserText).toContain("add a login test");
     // Copilot CLI names its working directory by the real path (macOS: /private/var/… for the temporary /var/…).
     expect(first?.system).toContain(realpathSync.native(task.worktree));
+  });
+
+  test("an empty task waits in its worktree without a prompt, and Copilot CLI sends the first message the user types as `prompt` of userPromptSubmitted, which becomes the task's prompt (ADR-307)", async () => {
+    const { agents } = daemon.facade;
+    const task = await agents.createTask("shop", EMPTY_TASK_PROMPT);
+    const session = taskSessionOf(task.id);
+    const window = viewer(agents, session);
+    // Without a prompt Copilot CLI sends no hook at its start: the daemon reads its input box from the screen (ADR-69).
+    const ready = await waitFor(agents, session, (s) => s.state !== null, "the input box of the empty task", SESSION_MS);
+    expect(ready.state).toMatchObject({ state: "Input", source: "screen" });
+    expect(model.requests().filter((r) => r.system.includes(realpathSync.native(task.worktree)))).toEqual([]);
+
+    model.reply({ text: "Starting on the cart test." });
+    window.attachment.input("add a cart test\r");
+    await endOfTurn(session);
+
+    expect(model.requests().at(-1)?.lastUserText).toEndWith("add a cart test");
+    expect(agents.task(task.id).prompt).toBe("add a cart test");
+    window.attachment.detach();
+    await agents.stop(session);
   });
 
   test("a task's conversation records the task's worktree and branch, so the weekly usage report counts it under the task, also once it ended (ADR-199)", async () => {

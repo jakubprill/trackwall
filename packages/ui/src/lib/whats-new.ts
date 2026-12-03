@@ -38,6 +38,12 @@ export interface WhatsNewEntry {
  */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "empty-task",
+    title: "A task without a prompt",
+    text: "Leave the prompt empty and press Open empty task: the task gets its worktree, its agent waits for you, and your first message in its session becomes its prompt.",
+    show: { place: { kind: "new-session" } },
+  },
+  {
     id: "agents-ask-to-close-plan-items",
     title: "Agents ask to close Plan items",
     text: "An agent that finished an item's work asks you to close it instead of telling you to: Plan's icon counts them, and Asks to close in Plan lists them with Close and Keep open; every item an agent names is a link that opens it.",
@@ -60,12 +66,6 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     title: "A Tests tab in every task",
     text: "The Tests tab of a task lists the tests that failed in its worktree's test reports, without pages and without the passed ones, each with its stack trace and Fix this; All shows the rest.",
     show: { place: { kind: "view", view: "sessions" } },
-  },
-  {
-    id: "remove-a-repo",
-    title: "Remove a repo",
-    text: "Remove… in a repo's header takes the repo off the list once you type its name: its folder moves into .trackwall/removed, and nothing is deleted.",
-    show: { place: { kind: "view", view: "repos" } },
   },
   {
     id: "tips",

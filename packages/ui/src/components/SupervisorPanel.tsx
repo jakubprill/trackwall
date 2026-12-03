@@ -1,4 +1,4 @@
-import { agentsApi, countLabel, type Session } from "@trackwall/protocol";
+import { agentsApi, countLabel, type Session, taskName } from "@trackwall/protocol";
 import { BellRing, Crown, Maximize2, Minimize2, PanelRightClose, PanelRightOpen, Square } from "lucide-react";
 import { type FocusEvent, useEffect, useRef, useState } from "react";
 import { ModelChangeButton, SessionModelChange } from "@/components/ModelChange";
@@ -21,7 +21,6 @@ import {
   type SessionEntry,
   type SessionRow,
   type SessionSelection,
-  taskName,
 } from "@/lib/session-entries";
 import { ariaSessionShortcut, SUPERVISOR_SHORTCUT, sessionShortcutLabel } from "@/lib/session-shortcut";
 import { isLive, PROPOSAL_STATUS, SUPERVISOR, sessionPlace, sessionStateLabel, taskStateLabel } from "@/lib/session-state";

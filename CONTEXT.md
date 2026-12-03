@@ -453,6 +453,10 @@ A process group from `runtime.json` that the daemon no longer supervises (for ex
 The work of one agent on one repo: a prompt, a worktree, a `trackwall/<slug>` branch (or one under the task branch prefix) from the default branch, sessions and a summary. Today (ADR-31) the Sessions view creates it from the form or from an approved task proposal (ADR-39), it is stored in `tasks.json`, and the task session can be stopped and resumed. A task does not point to a session; the session has `Session.task`. In code and the API `task` always means a task.
 _Avoid_: job; a bare *task* always means a task, a mise task is always a *mise task*
 
+**Empty task** (`isEmptyTask`, `EMPTY_TASK_PROMPT`, `EMPTY_TASK_NAME`, `prompt: null` of `create-task`; "Open empty task" in the UI):
+A task the user opened without a prompt, to write what they want in its session (ADR-307). It has its worktree and branch (`trackwall/task-<id>`) from the start; the first message the user sends its session becomes its prompt, and until then it is named "New task: waiting for your first message".
+_Avoid_: blank task, draft task, untitled task
+
 **Solo task** (`AgentTasks.solo`, `SessionRole` kind `soloTask`):
 A task the user started themselves in one repo: no session proposed it or took it over (`Task.proposedBy` is `null`) and it is no part of a change (ADR-257). Its sessions get a short role in their session instructions, without the text about other repos, services and coordination, because each line costs tokens in every model call and nobody reads its updates (no task session gets the MCP instruction). A task the user later hands to the supervisor stops being solo from its next session on.
 _Avoid_: lean mode, lightweight task, single task (a solo task may still propose work in another repo)

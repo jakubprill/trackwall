@@ -1,7 +1,7 @@
-import { agentsApi, countLabel, readyToClose, type Session, type Task } from "@trackwall/protocol";
+import { agentsApi, countLabel, readyToClose, type Session, type Task, taskName } from "@trackwall/protocol";
 import { errorMessage, post } from "./api.ts";
 import type { Connection } from "./connection.ts";
-import { taskName, workingSession } from "./session-entries.ts";
+import { workingSession } from "./session-entries.ts";
 
 /**
  * Tasks whose agent said its work is over and that the user can close (ADR-282): in one list on Home, so the user does

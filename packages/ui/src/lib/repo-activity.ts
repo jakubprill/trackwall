@@ -1,7 +1,7 @@
-import { proposalRepos, type RunningMiseTask, type SessionList, type Task } from "@trackwall/protocol";
+import { proposalRepos, type RunningMiseTask, type SessionList, type Task, taskName } from "@trackwall/protocol";
 import type { StatusTone } from "./repo-status.ts";
 import { runStateLabel } from "./run-state.ts";
-import { entryTime, type SessionSelection, taskName, workingSession } from "./session-entries.ts";
+import { entryTime, type SessionSelection, workingSession } from "./session-entries.ts";
 import { PROPOSAL_STATUS, sessionStateLabel, sessionTitle, taskStateLabel } from "./session-state.ts";
 
 /**

@@ -1,8 +1,7 @@
-import { ancestorsOf, type BoardItem, boardApi, type CloseRequest, childrenOf, type Task } from "@trackwall/protocol";
+import { ancestorsOf, type BoardItem, boardApi, type CloseRequest, childrenOf, type Task, taskName } from "@trackwall/protocol";
 import { post } from "./api.ts";
 import { isClosed } from "./board-tree.ts";
 import type { Connection } from "./connection.ts";
-import { taskName } from "./session-entries.ts";
 
 /**
  * An agent's question whether to close a Plan item (ADR-306), as Home's "Needs you" and the item's panel word it: which

@@ -5,6 +5,7 @@ import {
   type ContextUse,
   type ConversationEntry,
   type ConversationMode,
+  EMPTY_TASK_PROMPT,
   MCP_SERVER_NAME,
   mcpTools,
   type Session,
@@ -413,6 +414,22 @@ describe("a task in the conversation view with the real Copilot CLI (ADR-137)", 
     expect(first).toMatchObject({ model: TASK_MODEL });
     // Copilot CLI names its working directory by the real path (macOS: /private/var/… for the temporary /var/…).
     expect(first?.system).toContain(realpathSync.native(task.worktree));
+    await agents.stop(session);
+  });
+
+  test("an empty task opens an empty conversation, and the user's first message there becomes the task's prompt through the userPromptSubmitted hook (ADR-307)", async () => {
+    const { agents } = daemon.facade;
+    const task = await agents.createTask("shop", EMPTY_TASK_PROMPT, { view: "conversation", model: TASK_MODEL });
+    const session = taskSessionOf(task.id);
+    await inState(session, "Input");
+    const before = model.requests().length;
+
+    model.reply({ text: "Starting on the cart test." });
+    agents.say(session, "add a cart test");
+    await endOfTurn(session);
+
+    expect(model.requests().slice(before).at(0)?.lastUserText).toEndWith("add a cart test");
+    expect(agents.task(task.id).prompt).toBe("add a cart test");
     await agents.stop(session);
   });
 

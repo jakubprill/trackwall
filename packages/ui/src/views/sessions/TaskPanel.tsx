@@ -7,6 +7,7 @@ import {
   type Task,
   type TaskMessage,
   type TaskOutcome,
+  taskName,
 } from "@trackwall/protocol";
 import { Bot, Box, GitBranch, Layers, Plug, ShieldOff, Trash2 } from "lucide-react";
 import { type ComponentProps, useRef, useState } from "react";
@@ -21,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import type { Connection } from "@/lib/connection";
 import type { LiveFeed } from "@/lib/daemon-events";
 import { relativeTime } from "@/lib/format";
-import { proposerLabel, type TaskTab, taskName, taskTabs } from "@/lib/session-entries";
+import { proposerLabel, type TaskTab, taskTabs } from "@/lib/session-entries";
 import { isLive } from "@/lib/session-state";
 import { failedCount } from "@/lib/task-tests";
 import { useTaskDetails } from "@/lib/use-task-details";

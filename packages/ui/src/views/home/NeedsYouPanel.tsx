@@ -1,4 +1,12 @@
-import { type BoardItem, type HealthWarning, READY_TO_CLOSE, type Session, type Task, type TaskProposal } from "@trackwall/protocol";
+import {
+  type BoardItem,
+  type HealthWarning,
+  READY_TO_CLOSE,
+  type Session,
+  type Task,
+  type TaskProposal,
+  taskName,
+} from "@trackwall/protocol";
 import { type HomeKey, type HomeModel, repoKey, repoNeedsYou, sessionKey } from "@trackwall/scene/model";
 import { Activity, CheckCheck, HardDrive, Lightbulb, ListChecks } from "lucide-react";
 import type { ReactNode } from "react";
@@ -12,7 +20,7 @@ import { type AskedItem, closeRequestAsker, itemPlace, itemsAskedToClose } from 
 import { HEALTH_WARNING_ROWS } from "@/lib/container-health";
 import { twoDigits } from "@/lib/format";
 import { HOME_SESSION_STATUS, homeRepoStatus } from "@/lib/home-model";
-import { proposalName, taskName } from "@/lib/session-entries";
+import { proposalName } from "@/lib/session-entries";
 import { PROPOSAL_STATUS, sessionTitle } from "@/lib/session-state";
 import { UNPUSHED_NOTE, type UnpushedRow } from "@/lib/unpushed-work";
 import type { CloseAll } from "@/lib/use-close-all";

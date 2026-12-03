@@ -74,3 +74,9 @@ export function hookRecord(event: CopilotHookEvent, stdin: string, receivedAt: n
   const payload: CopilotHookPayload = CopilotHookPayload.parse(kept);
   return { event, receivedAt, payload, omitted };
 }
+
+/**
+ * The user's message in a `userPromptSubmitted` payload, which a record never keeps: read once, for an empty task's
+ * first message (ADR-307). Copilot CLI sends it as `prompt` (the contract test `copilot-session.contract.ts` pins it).
+ */
+export const SubmittedPrompt = jsonOf(z.object({ prompt: z.string() }));

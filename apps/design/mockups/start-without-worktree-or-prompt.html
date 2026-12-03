@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A task without a prompt, a session without approvals</title>
+<link rel="stylesheet" href="../tokens.css">
+</head>
+<body>
+<style>
+/* Layout: the mockup column (the form as in the app) and a narrow column of notes; on a phone one under the other. */
+:root {
+  --bg: var(--background);
+  --fg: var(--foreground);
+  --fill: var(--secondary);
+  --primary-fg: var(--primary-foreground);
+  --warn: var(--warning);
+  --danger: var(--destructive);
+  --ok: var(--success);
+  --line: var(--border);
+  --line-strong: oklch(0.85 0.04 220 / 26%);
+  --grid: var(--grid-line);
+  --sans: var(--font-sans);
+  --mono: var(--font-mono);
+  --r: 6px;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--fg);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.page { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; }
+@media (max-width: 860px) { .page { grid-template-columns: minmax(0, 1fr); } }
+h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; text-wrap: balance; }
+.lede { color: var(--muted-foreground); margin: 0 0 20px; max-width: 65ch; }
+.label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-foreground); }
+.panel { background: color-mix(in oklch, var(--overlay) 55%, transparent); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; display: flex; flex-direction: column; gap: 14px; backdrop-filter: blur(6px); }
+.stack { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+select, textarea {
+  font: inherit; color: var(--fg); background: var(--overlay); border: 1px solid var(--line-strong); border-radius: var(--r);
+}
+select { height: 34px; padding: 0 10px; min-width: 0; max-width: 100%; }
+textarea { width: 100%; padding: 10px 12px; resize: vertical; min-height: 96px; }
+select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.tag { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border-radius: 99px; border: 1px solid var(--line-strong); color: var(--muted-foreground); }
+.hint { color: var(--muted-foreground); font-size: 12px; }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+
+/* pills */
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill {
+  position: relative; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 99px;
+  font: inherit; font-size: 13px; color: var(--muted-foreground); background: transparent; border: 1px dashed var(--line-strong); cursor: pointer;
+}
+.pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+.pill[aria-pressed="true"] { color: var(--fg); background: color-mix(in oklch, var(--accent) 60%, transparent); border: 1px solid color-mix(in oklch, var(--primary) 45%, transparent); }
+.pill[aria-pressed="true"] .dot { background: var(--primary); box-shadow: 0 0 6px var(--primary); }
+.pill.risky[aria-pressed="true"] { border-color: color-mix(in oklch, var(--warning) 55%, transparent); }
+.pill.risky[aria-pressed="true"] .dot { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+.pill:disabled { cursor: not-allowed; opacity: 0.55; }
+.pill .cost { font-family: var(--mono); font-size: 11px; color: var(--muted-foreground); }
+.pill:hover:not(:disabled) { border-color: var(--primary); }
+.tip { position: relative; display: inline-flex; }
+.tip .q { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line-strong); color: var(--muted-foreground); font-size: 11px; display: grid; place-items: center; margin-left: -4px; cursor: help; background: var(--bg); }
+.tip .bubble {
+  position: absolute; z-index: 5; bottom: calc(100% + 8px); left: -10px; width: min(300px, 80vw); padding: 10px 12px; font-size: 12px;
+  background: oklch(0.22 0.016 240); border: 1px solid var(--line-strong); border-radius: var(--r); color: var(--fg); display: none;
+}
+.tip:hover .bubble, .tip:focus-within .bubble { display: block; }
+.menu { position: absolute; z-index: 6; top: calc(100% + 6px); left: 0; min-width: 200px; background: oklch(0.22 0.016 240); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 4px; display: flex; flex-direction: column; }
+.menu button { text-align: left; font: inherit; font-size: 13px; color: var(--fg); background: none; border: 0; padding: 6px 10px; border-radius: 4px; cursor: pointer; }
+.menu button:hover { background: var(--fill); }
+.menu .sub { font-family: var(--mono); font-size: 11px; color: var(--muted-foreground); }
+
+.notice { font-size: 12px; padding: 8px 10px; border-radius: var(--r); border: 1px solid; }
+.notice.warn { color: var(--warn); border-color: color-mix(in oklch, var(--warning) 35%, transparent); background: color-mix(in oklch, var(--warning) 6%, transparent); }
+.notice.info { color: var(--muted-foreground); border-color: var(--line); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.btn { font: inherit; font-weight: 600; height: 34px; padding: 0 16px; border-radius: var(--r); border: 0; background: var(--primary); color: var(--primary-fg); cursor: pointer; }
+.btn.ghost { background: none; color: var(--muted-foreground); font-weight: 400; }
+.cmd { font-family: var(--mono); font-size: 11.5px; color: var(--muted-foreground); background: oklch(0.12 0.005 285); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; overflow-x: auto; white-space: pre; }
+.cmd b { color: var(--primary); font-weight: 400; }
+
+/* proposal card */
+.proposal { border-left: 2px solid var(--primary); }
+.proposal .from { display: flex; align-items: center; gap: 8px; }
+.proposal p { margin: 0; max-width: 65ch; }
+
+/* notes */
+aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.note { border-top: 1px solid var(--line); padding-top: 12px; }
+.note h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.note p, .note li { margin: 0; color: var(--muted-foreground); font-size: 13px; }
+.note ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.before { font-size: 12px; color: var(--muted-foreground); }
+.before .old { margin-top: 6px; border: 1px dashed var(--line-strong); border-radius: var(--r); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.before .old span { display: block; height: 8px; border-radius: 3px; background: var(--fill); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<div class="frames" style="margin-bottom:20px"><div style="grid-column:1/-1"><div class="label">Mockup · 2026-12-01 · ADR-307</div><h1>A task without a prompt, a session without approvals</h1><p class="lede">B (an empty task) is built. A (No approvals in a repo session, with a checkpoint and git commands that still ask) is chosen and comes next.</p></div></div>
+<style>
+.frames { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.frame { display: flex; flex-direction: column; gap: 10px; }
+.frame h2 { font-size: 16px; margin: 0; }
+.frame .lede { margin: 0; font-size: 13px; }
+textarea.empty::placeholder { color: var(--muted-foreground); opacity: .8; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.guards { margin: 0; padding-left: 18px; font-size: 12px; color: var(--muted-foreground); display:flex; flex-direction:column; gap:3px; }
+.guards b { color: var(--fg); font-weight: 600; }
+.ok { color: var(--ok); }
+.tile { border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; background: var(--overlay); }
+.tile .top { display:flex; align-items:center; gap:8px; flex-wrap: wrap; }
+.state { width: 9px; height: 9px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 6px var(--primary); }
+.state.wait { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+.mark { font-family: var(--mono); font-size: 11px; padding: 1px 7px; border-radius: 99px; border: 1px solid color-mix(in oklch, var(--warning) 55%, transparent); color: var(--warn); }
+.muted { color: var(--muted-foreground); }
+.term { font-family: var(--mono); font-size: 12px; background: oklch(0.12 0.005 285); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; white-space: pre; color: var(--muted-foreground); }
+.term b { color: var(--fg); font-weight: 400; }
+.arrow { text-align: center; color: var(--muted-foreground); font-size: 12px; }
+.new { outline: 2px dashed color-mix(in oklch, var(--primary) 60%, transparent); outline-offset: 3px; border-radius: 99px; }
+.newbox { outline: 2px dashed color-mix(in oklch, var(--primary) 60%, transparent); outline-offset: 3px; }
+</style>
+<div class="frames">
+
+<section class="frame" id="f1">
+  <div class="label">Today · repo session, no worktree</div>
+  <h2>“No approvals” is not offered</h2>
+  <div class="panel">
+    <div class="label">New task or session</div>
+    <div class="row"><select><option>orders-bff</option></select><span class="tag">java</span><span class="tag">backend</span></div>
+    <textarea>Fix the failing OrderMapperTest</textarea>
+    <div class="pills">
+      <button class="pill risky" aria-pressed="false"><span class="dot" style="background:var(--warn)"></span>In the repo's working copy</button>
+      <button class="pill" aria-pressed="false"><span class="dot"></span>More options ▾</button>
+    </div>
+    <div class="notice info">No Changes tab, review, Verify or merge request without its own worktree. The session asks before every tool.</div>
+    <div class="actions"><button class="btn">Start session</button><button class="btn ghost">Cancel</button></div>
+  </div>
+</section>
+
+<section class="frame" id="f2">
+  <div class="label">Proposal A · repo session without approvals</div>
+  <h2>The pill comes back, with guards</h2>
+  <div class="panel">
+    <div class="label">New task or session</div>
+    <div class="row"><select><option>orders-bff</option></select><span class="tag">java</span><span class="tag">backend</span></div>
+    <textarea>Fix the failing OrderMapperTest</textarea>
+    <div class="pills">
+      <button class="pill risky" aria-pressed="false"><span class="dot" style="background:var(--warn)"></span>In the repo's working copy</button>
+      <button class="pill risky new" aria-pressed="true"><span class="dot"></span>No approvals</button>
+      <button class="pill" aria-pressed="false"><span class="dot"></span>More options ▾</button>
+    </div>
+    <div class="notice warn newbox">
+      The agent changes your working copy on branch <b>feature/delivery-date</b> (3 uncommitted files) without asking.
+      <ul class="guards" style="margin-top:6px">
+        <li><b>Checkpoint</b>: your uncommitted changes are saved first; “Restore checkpoint” on the session brings them back.</li>
+        <li><b>Still asks</b> before <code>git push</code>, <code>git reset --hard</code>, <code>git clean</code>, <code>git checkout --</code> and paths outside the repo.</li>
+        <li><b>Sandbox</b> as for tasks (on Linux by default).</li>
+      </ul>
+    </div>
+    <div class="actions"><button class="btn">Start session</button><button class="btn ghost">Cancel</button></div>
+  </div>
+</section>
+
+<section class="frame" id="f3">
+  <div class="label">Proposal B · task without a prompt</div>
+  <h2>Empty prompt: open the task and type there</h2>
+  <div class="panel">
+    <div class="label">New task or session</div>
+    <div class="row"><select><option>orders-bff</option></select><span class="tag">java</span><span class="tag">backend</span></div>
+    <textarea class="empty" placeholder="What should the agent do? Leave empty to write it in the task's terminal."></textarea>
+    <div class="pills">
+      <button class="pill" aria-pressed="true"><span class="dot"></span>Own worktree</button>
+      <button class="pill risky" aria-pressed="true"><span class="dot"></span>No approvals</button>
+      <button class="pill" aria-pressed="false"><span class="dot"></span>More options ▾</button>
+    </div>
+    <div class="notice info newbox">The task opens with its worktree and an empty terminal. Your first message becomes its prompt and names its branch.</div>
+    <div class="actions"><button class="btn new" style="border-radius:var(--r)">Open empty task</button><button class="btn ghost">Cancel</button>
+    <span class="muted" style="font-size:12px">today: <button class="btn" disabled style="height:26px;font-size:12px;padding:0 10px">Create task</button> greyed out</span></div>
+  </div>
+</section>
+
+<section class="frame" id="f4">
+  <div class="label">Proposal B · the task after it opens</div>
+  <h2>The first message names the task</h2>
+  <div class="tile">
+    <div class="top"><span class="state wait"></span><b>orders-bff</b><span class="muted">· New task: waiting for your first message</span><span class="mark">No approvals</span></div>
+    <div class="muted" style="font-family:var(--mono);font-size:12px">trackwall/task-3f9a1c</div>
+  </div>
+  <div class="term">&gt; <b>Fix the failing OrderMapperTest, the delivery date is mapped as UTC</b></div>
+  <div class="arrow">↓ after you send it</div>
+  <div class="tile">
+    <div class="top"><span class="state"></span><b>orders-bff</b><span>· Fix the failing OrderMapperTest, the delivery date is…</span><span class="mark">No approvals</span></div>
+    <div class="muted" style="font-family:var(--mono);font-size:12px">trackwall/fix-the-failing-ordermappertest-3f9a1c</div>
+  </div>
+  <p class="hint" style="margin:0">Retry on another model, the task journal and the merge request description use that first message, as with a typed prompt.</p>
+</section>
+</div>
+</body>
+</html>

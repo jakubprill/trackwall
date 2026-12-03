@@ -24,7 +24,8 @@ export type PlanFirstOffer = { unavailable: string | null };
  * Plan mode only in the conversation view.
  */
 export function planFirstOffer(start: Pick<NewSessionStart, "kind">, view: SessionView): PlanFirstOffer | null {
-  if (start.kind === "session" || start.kind === "change" || start.kind === "needs-title") return null;
+  // `needs-prompt` here is a change without its prompt; an empty task (ADR-307) is a task, whose Plan first asks for one.
+  if (start.kind === "session" || start.kind === "change" || start.kind === "needs-title" || start.kind === "needs-prompt") return null;
   return {
     unavailable:
       view === "conversation" ? null : "Plan first needs Chat (preview): Trackwall switches Copilot CLI's Plan mode in the conversation.",

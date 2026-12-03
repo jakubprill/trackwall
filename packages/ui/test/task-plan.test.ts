@@ -79,14 +79,15 @@ describe("Plan first on the New session form (ADR-229)", () => {
     expect(planFirstToSend(offer, true)).toBe(false);
   });
 
-  test("is offered while the task still needs its prompt, so the pill does not wait for the first word", () => {
-    expect(planFirstOffer({ kind: "needs-prompt" }, "conversation")).toEqual({ unavailable: null });
+  test("is offered for a task before its prompt is typed, so the pill does not wait for the first word", () => {
+    expect(planFirstOffer({ kind: "task" }, "conversation")).toEqual({ unavailable: null });
   });
 
   test("is not offered for a session or a change", () => {
     expect(planFirstOffer({ kind: "session" }, "conversation")).toBeNull();
     expect(planFirstOffer({ kind: "change" }, "conversation")).toBeNull();
     expect(planFirstOffer({ kind: "needs-title" }, "conversation")).toBeNull();
+    expect(planFirstOffer({ kind: "needs-prompt" }, "conversation")).toBeNull();
     expect(planFirstToSend(null, true)).toBe(false);
   });
 });
