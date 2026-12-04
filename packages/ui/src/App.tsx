@@ -29,6 +29,7 @@ import { readOpenSteps } from "@/lib/get-started-memory";
 import type { HomeOnBar } from "@/lib/home-on-bar";
 import { KeyboardElsewhere } from "@/lib/keyboard-elsewhere";
 import { IS_MAC } from "@/lib/platform";
+import { type SessionCloseRequests, SessionCloseRequestsContext } from "@/lib/session-close-requests";
 import { entrySelection, findEntry, nextWaitingShortcut, type SessionSelection } from "@/lib/session-entries";
 import { SESSION_LAYOUTS, type SessionLayout } from "@/lib/session-grid";
 import { CurrentSessionProfile, currentSessionProfile } from "@/lib/session-profile";
@@ -171,6 +172,11 @@ export function App() {
   // Home and Plan take the same read (ADR-306).
   const board = useBoard(conn, boardLive);
   const askedToClose = useMemo(() => itemsAskedToClose(board.data?.items ?? []).length, [board.data]);
+  // The strip under a session shows the items its agent asks to close, from the same read (ADR-306).
+  const sessionCloseRequests = useMemo<SessionCloseRequests>(
+    () => ({ items: board.data?.items ?? [], onOpenItem: openPlanItem, onAnswered: board.reload }),
+    [board.data, board.reload, openPlanItem],
+  );
   const mcpCallsLive = useMemo(() => events?.feed("mcp.calls.changed"), [events]);
   const terminalsLive = useMemo(() => events?.feed("terminals.changed"), [events]);
   const outcomes = useTaskOutcomes(conn, events);
@@ -277,179 +283,181 @@ export function App() {
       <ShowTrackwallTarget.Provider value={showLinkTarget}>
         <CurrentSessionProfile.Provider value={currentSessionProfile(sessions.data)}>
           <FolderTerminalsLive.Provider value={terminalsLive}>
-            <div className="flex h-screen">
-              <ActivityBar
-                views={barViews}
-                active={view}
-                onSelect={setView}
-                newWindow={newWindow}
-                badges={{ sessions: attentionCount(sessions.data), plan: askedToClose, settings: containerWarnings }}
-              />
-              <div className="flex min-w-0 flex-1 flex-col">
-                {appUpdate && <UpdateBanner handle={appUpdate} />}
-                {conn && <CopilotVersionNotice conn={conn} onDiagnostics={() => openSettings("diagnostics")} />}
-                <NotificationOffer />
-                <AwaySummary list={sessions.data} onOpen={openInSessions} />
-                <ErrorBanner message={error} action={{ label: "Try again", onClick: retry }} />
-                <ErrorBanner message={windowError} action={{ label: "Dismiss", onClick: dismissWindowError }} />
-                <ErrorBanner message={sessionLink.notice} action={{ label: "Dismiss", onClick: sessionLink.dismiss }} />
-                <WhatsNew conn={conn} projectsDir={workspace.data?.projectsDir} onShow={runCommand} />
-                {conn && dropped && (
-                  <FolderDrop
-                    key={dropped.seq}
-                    conn={conn}
-                    paths={dropped.paths}
-                    onOpenRepos={openReposFromDrop}
-                    onDismiss={() => setDropped(undefined)}
-                  />
-                )}
-                {/* Alt+N writes an idea down from every view (ADR-133). */}
-                <IdeaCapture conn={conn} />
-                {/* Ctrl+K (⌘K) goes anywhere by name (ADR-246). */}
-                <CommandPalette conn={conn} views={VIEWS} entries={entries} newWindow={newWindow !== undefined} onRun={runCommand} />
-                {dragging && conn && (
-                  // Over the page, not in its flow: a bar that pushes the page down would move the terminals under the pointer.
-                  <p className="bg-card text-muted-foreground pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md border px-4 py-2 text-sm shadow-lg">
-                    {DROP_HINT}
-                  </p>
-                )}
-                <KeyboardElsewhere.Provider value={supervisorFocused}>
-                  <main className="hud-grid min-h-0 flex-1 overflow-y-auto">
-                    <ConnectionState
-                      connected={conn !== undefined}
-                      error={error}
-                      tokenRefused={tokenRefused}
-                      connect={connectWithAddress}
+            <SessionCloseRequestsContext.Provider value={sessionCloseRequests}>
+              <div className="flex h-screen">
+                <ActivityBar
+                  views={barViews}
+                  active={view}
+                  onSelect={setView}
+                  newWindow={newWindow}
+                  badges={{ sessions: attentionCount(sessions.data), plan: askedToClose, settings: containerWarnings }}
+                />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  {appUpdate && <UpdateBanner handle={appUpdate} />}
+                  {conn && <CopilotVersionNotice conn={conn} onDiagnostics={() => openSettings("diagnostics")} />}
+                  <NotificationOffer />
+                  <AwaySummary list={sessions.data} onOpen={openInSessions} />
+                  <ErrorBanner message={error} action={{ label: "Try again", onClick: retry }} />
+                  <ErrorBanner message={windowError} action={{ label: "Dismiss", onClick: dismissWindowError }} />
+                  <ErrorBanner message={sessionLink.notice} action={{ label: "Dismiss", onClick: sessionLink.dismiss }} />
+                  <WhatsNew conn={conn} projectsDir={workspace.data?.projectsDir} onShow={runCommand} />
+                  {conn && dropped && (
+                    <FolderDrop
+                      key={dropped.seq}
+                      conn={conn}
+                      paths={dropped.paths}
+                      onOpenRepos={openReposFromDrop}
+                      onDismiss={() => setDropped(undefined)}
                     />
-                    {/* One view that throws keeps the view bar and the other views. The key mounts the view afresh, with a fresh boundary, on
+                  )}
+                  {/* Alt+N writes an idea down from every view (ADR-133). */}
+                  <IdeaCapture conn={conn} />
+                  {/* Ctrl+K (⌘K) goes anywhere by name (ADR-246). */}
+                  <CommandPalette conn={conn} views={VIEWS} entries={entries} newWindow={newWindow !== undefined} onRun={runCommand} />
+                  {dragging && conn && (
+                    // Over the page, not in its flow: a bar that pushes the page down would move the terminals under the pointer.
+                    <p className="bg-card text-muted-foreground pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md border px-4 py-2 text-sm shadow-lg">
+                      {DROP_HINT}
+                    </p>
+                  )}
+                  <KeyboardElsewhere.Provider value={supervisorFocused}>
+                    <main className="hud-grid min-h-0 flex-1 overflow-y-auto">
+                      <ConnectionState
+                        connected={conn !== undefined}
+                        error={error}
+                        tokenRefused={tokenRefused}
+                        connect={connectWithAddress}
+                      />
+                      {/* One view that throws keeps the view bar and the other views. The key mounts the view afresh, with a fresh boundary, on
                 a view change, a reconnect (`epoch`) and every opening of a repo or a Settings category (`visit`). */}
-                    <ErrorBoundary
-                      key={`${view}:${epoch}:${visit}`}
-                      fallback={(message, retry) => <ViewFailed message={message} onRetry={retry} />}
-                    >
-                      {conn && view === "home" && (
-                        <HomeView
-                          conn={conn}
-                          runningLive={runningLive}
-                          board={board}
-                          eventsLost={eventsLost}
-                          repoWatch={repoWatch}
-                          sessions={sessions}
-                          containerWarnings={containerHealth.data?.warnings}
-                          onOpenInSessions={openInSessions}
-                          onOpenRepo={openRepos}
-                          onOpenItem={openPlanItem}
-                          onOpenDaemon={() => openSettings("diagnostics")}
-                          onOpenSettings={openSettings}
-                        />
-                      )}
-                      {conn && view === "repos" && (
-                        <ReposView
-                          conn={conn}
-                          initialRepo={repo}
-                          repoWatch={repoWatch}
-                          sessions={sessions.data}
-                          runningLive={runningLive}
-                          onOpenInSessions={openInSessions}
-                          onRetry={retry}
-                          onOpenSettings={openSettings}
-                        />
-                      )}
-                      {conn && view === "sessions" && (
-                        <SessionsView
-                          conn={conn}
-                          sessions={sessions}
-                          runningLive={runningLive}
-                          selected={session}
-                          onSelect={openInSessions}
-                          onShowSupervisor={showSupervisor}
-                          onShowImpact={showImpact}
-                          tree={tree}
-                          supervisor={supervisor}
-                          outcomes={outcomes.byTask}
-                          layout={sessionLayout}
-                          onLayout={setSessionLayout}
-                          workspace={workspace}
-                          onRetry={retry}
-                          onOpenGetStarted={openGetStarted}
-                        />
-                      )}
-                      {conn && view === "graph" && (
-                        <GraphView
-                          conn={conn}
-                          warmupLive={warmupLive}
-                          repoWatch={repoWatch}
-                          sessions={sessions.data}
-                          initialImpactTask={impactTask}
-                          onOpenInSessions={openInSessions}
-                          onOpenRepo={openRepos}
-                        />
-                      )}
-                      {conn && view === "plan" && (
-                        <PlanView
-                          conn={conn}
-                          board={board}
-                          sessions={sessions.data}
-                          outcomes={outcomes.byTask}
-                          openItem={planItem}
-                          onOpenInSessions={openInSessions}
-                        />
-                      )}
-                      {conn && view === "flow" && (
-                        <FlowView
-                          conn={conn}
-                          boardLive={boardLive}
-                          sessions={sessions.data}
-                          sessionsError={sessions.error}
-                          onRetry={sessions.reload}
-                          outcomes={outcomes.byTask}
-                        />
-                      )}
-                      {conn && view === "settings" && (
-                        <div className="p-6">
-                          <SettingsView
+                      <ErrorBoundary
+                        key={`${view}:${epoch}:${visit}`}
+                        fallback={(message, retry) => <ViewFailed message={message} onRetry={retry} />}
+                      >
+                        {conn && view === "home" && (
+                          <HomeView
                             conn={conn}
-                            initialCategory={
-                              settingsCategory ??
-                              firstSettingsCategory({
-                                sessions: sessions.data?.sessions.length,
-                                openSteps: readOpenSteps(() => window.localStorage),
-                                containerWarnings,
-                              })
-                            }
-                            update={appUpdate}
-                            warmupLive={warmupLive}
-                            mcpCallsLive={mcpCallsLive}
-                            sessions={sessions.data}
-                            homeOnBar={homeOnBar}
-                            onRetry={retry}
-                            onSaved={() => setView("repos")}
-                            onStart={() => setView("sessions")}
+                            runningLive={runningLive}
+                            board={board}
+                            eventsLost={eventsLost}
+                            repoWatch={repoWatch}
+                            sessions={sessions}
+                            containerWarnings={containerHealth.data?.warnings}
+                            onOpenInSessions={openInSessions}
+                            onOpenRepo={openRepos}
+                            onOpenItem={openPlanItem}
+                            onOpenDaemon={() => openSettings("diagnostics")}
+                            onOpenSettings={openSettings}
                           />
-                        </div>
-                      )}
-                    </ErrorBoundary>
-                  </main>
-                </KeyboardElsewhere.Provider>
+                        )}
+                        {conn && view === "repos" && (
+                          <ReposView
+                            conn={conn}
+                            initialRepo={repo}
+                            repoWatch={repoWatch}
+                            sessions={sessions.data}
+                            runningLive={runningLive}
+                            onOpenInSessions={openInSessions}
+                            onRetry={retry}
+                            onOpenSettings={openSettings}
+                          />
+                        )}
+                        {conn && view === "sessions" && (
+                          <SessionsView
+                            conn={conn}
+                            sessions={sessions}
+                            runningLive={runningLive}
+                            selected={session}
+                            onSelect={openInSessions}
+                            onShowSupervisor={showSupervisor}
+                            onShowImpact={showImpact}
+                            tree={tree}
+                            supervisor={supervisor}
+                            outcomes={outcomes.byTask}
+                            layout={sessionLayout}
+                            onLayout={setSessionLayout}
+                            workspace={workspace}
+                            onRetry={retry}
+                            onOpenGetStarted={openGetStarted}
+                          />
+                        )}
+                        {conn && view === "graph" && (
+                          <GraphView
+                            conn={conn}
+                            warmupLive={warmupLive}
+                            repoWatch={repoWatch}
+                            sessions={sessions.data}
+                            initialImpactTask={impactTask}
+                            onOpenInSessions={openInSessions}
+                            onOpenRepo={openRepos}
+                          />
+                        )}
+                        {conn && view === "plan" && (
+                          <PlanView
+                            conn={conn}
+                            board={board}
+                            sessions={sessions.data}
+                            outcomes={outcomes.byTask}
+                            openItem={planItem}
+                            onOpenInSessions={openInSessions}
+                          />
+                        )}
+                        {conn && view === "flow" && (
+                          <FlowView
+                            conn={conn}
+                            boardLive={boardLive}
+                            sessions={sessions.data}
+                            sessionsError={sessions.error}
+                            onRetry={sessions.reload}
+                            outcomes={outcomes.byTask}
+                          />
+                        )}
+                        {conn && view === "settings" && (
+                          <div className="p-6">
+                            <SettingsView
+                              conn={conn}
+                              initialCategory={
+                                settingsCategory ??
+                                firstSettingsCategory({
+                                  sessions: sessions.data?.sessions.length,
+                                  openSteps: readOpenSteps(() => window.localStorage),
+                                  containerWarnings,
+                                })
+                              }
+                              update={appUpdate}
+                              warmupLive={warmupLive}
+                              mcpCallsLive={mcpCallsLive}
+                              sessions={sessions.data}
+                              homeOnBar={homeOnBar}
+                              onRetry={retry}
+                              onSaved={() => setView("repos")}
+                              onStart={() => setView("sessions")}
+                            />
+                          </div>
+                        )}
+                      </ErrorBoundary>
+                    </main>
+                  </KeyboardElsewhere.Provider>
+                </div>
+                {conn && (
+                  <KeyboardElsewhere.Provider value={false}>
+                    <SupervisorPanel
+                      key={epoch}
+                      conn={conn}
+                      supervisor={supervisor}
+                      layout={supervisorLayout}
+                      onLayout={chooseSupervisorLayout}
+                      focused={supervisorFocused}
+                      onFocusedChange={setSupervisorFocused}
+                      onOpenInSessions={openInSessions}
+                      projectsDir={projectsDir}
+                      onOpenGetStarted={openGetStarted}
+                      onChanged={sessions.reload}
+                    />
+                  </KeyboardElsewhere.Provider>
+                )}
               </div>
-              {conn && (
-                <KeyboardElsewhere.Provider value={false}>
-                  <SupervisorPanel
-                    key={epoch}
-                    conn={conn}
-                    supervisor={supervisor}
-                    layout={supervisorLayout}
-                    onLayout={chooseSupervisorLayout}
-                    focused={supervisorFocused}
-                    onFocusedChange={setSupervisorFocused}
-                    onOpenInSessions={openInSessions}
-                    projectsDir={projectsDir}
-                    onOpenGetStarted={openGetStarted}
-                    onChanged={sessions.reload}
-                  />
-                </KeyboardElsewhere.Provider>
-              )}
-            </div>
+            </SessionCloseRequestsContext.Provider>
           </FolderTerminalsLive.Provider>
         </CurrentSessionProfile.Provider>
       </ShowTrackwallTarget.Provider>

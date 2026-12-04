@@ -998,7 +998,7 @@ _Avoid_: backlog, tracker, kanban (a possible view of the board, not the board)
 One entry of the board: a project or an item, with a title, a body (the plan and notes, Markdown), a parent, a board column, repos and a link to a ticket. Who wrote it is `createdBy`: the user or an agent with its task.
 _Avoid_: card (that is a repo card), ticket, issue (those are in the user's tracker, the item links to them), note
 
-**Close request** (`CloseRequest`, `BoardItem.closeRequest`, MCP tool `ask_to_close_item`, `boardApi.answerCloseRequest`; "Asks to close" on Home, "The agent asks to close this item" in Plan):
+**Close request** (`CloseRequest`, `BoardItem.closeRequest`, MCP tool `ask_to_close_item`, `boardApi.answerCloseRequest`; "Asks to close" on Home, "The agent asks to close this item" in Plan, "Asks to close in Plan" under the asking session's header):
 An agent's question whether to close a board item whose work it finished, with its reason (ADR-306). The item stays where it is until the user answers: "Close item" moves it to "Done", "Keep open" takes the question back. The user's own "Done" or "Dropped" answers it too.
 _Avoid_: ready to close (that is a task's, ADR-282), close (only the user closes)
 

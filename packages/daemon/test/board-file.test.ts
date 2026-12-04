@@ -29,12 +29,24 @@ describe("a board item's file", () => {
   test("keeps an agent's close request in the frontmatter, and a file without one reads as an item nobody asked about (ADR-306)", () => {
     const asked: BoardItem = {
       ...ITEM,
-      closeRequest: { reason: "Merged; tests pass.", task: "6f1c0a52-5c1f-4c55-9a4e-2f1d7c3b9e10", at: "2026-11-30T10:00:00.000Z" },
+      closeRequest: {
+        reason: "Merged; tests pass.",
+        task: "6f1c0a52-5c1f-4c55-9a4e-2f1d7c3b9e10",
+        session: "0b7e3f4a-2d6c-4e8b-9a1f-5c3d2e1b0a99",
+        at: "2026-11-30T10:00:00.000Z",
+      },
     };
     const text = writeItemFile(asked);
     expect(text).toContain("closeRequest:");
     expect(readItemFile(ITEM.id, text)).toEqual({ item: asked });
     expect(writeItemFile(ITEM)).not.toContain("closeRequest");
+  });
+
+  test("a close request written before the request named its session reads as asked by no session (ADR-306)", () => {
+    const asked: BoardItem = { ...ITEM, closeRequest: { reason: "Merged.", task: null, session: null, at: "2026-11-30T10:00:00.000Z" } };
+    const older = writeItemFile(asked).replace(/^ {2}session: null\n/m, "");
+    expect(older).not.toContain("session:");
+    expect(readItemFile(ITEM.id, older)).toEqual({ item: asked });
   });
 
   test("edited by hand on Windows, with CRLF line ends and nothing after the frontmatter, it still reads", () => {

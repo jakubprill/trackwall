@@ -137,7 +137,7 @@ function boardItem(n: number, of: Partial<BoardItem>, asked?: { reason: string; 
     link: null,
     createdBy: { kind: "user" },
     closeRequest: asked
-      ? { reason: asked.reason, task: asked.task, at: `2026-11-30T10:${String(asked.minute).padStart(2, "0")}:00.000Z` }
+      ? { reason: asked.reason, task: asked.task, session: null, at: `2026-11-30T10:${String(asked.minute).padStart(2, "0")}:00.000Z` }
       : null,
     createdAt: "2026-11-30T09:00:00.000Z",
     updatedAt: "2026-11-30T09:00:00.000Z",

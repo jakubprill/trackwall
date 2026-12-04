@@ -21,6 +21,7 @@ import {
   type RepoTags,
   type Session,
   type SyncRun,
+  trackwallMarkdownLink,
 } from "@trackwall/protocol";
 import { z } from "zod";
 import type { Facade } from "../facade.ts";
@@ -329,7 +330,8 @@ const runs: ToolRuns = {
   updateItem: async (facade, { item, ...change }) => ({ item: await facade.board.updateByAgent(item, change) }),
   askToCloseItem: async (facade, { item, reason }, { caller }) => {
     const { task } = await facade.agents.findingsPlace(caller);
-    return { item: await facade.board.requestClose(item, reason, task) };
+    const asked = await facade.board.requestClose(item, reason, { task, session: caller });
+    return { item: asked, link: trackwallMarkdownLink("item", asked.id, asked.title) };
   },
   reportResult: async (facade, { summary, checkSteps, reproTest, readyToClose }, { caller }) => ({
     task: await facade.agents.reportSummary(caller, { text: summary, checkSteps, reproTest: reproTest ?? null }, readyToClose),
