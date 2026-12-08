@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
+import { taskName } from "@trackwall/protocol";
 import { sandboxProgramsFolder } from "../test/support/sandbox-programs.ts";
 import { FAKE_COPILOT, ONE_REPO } from "../test/support/session-api.ts";
 import { showSessions, useTrackwall, waitForTerminal } from "./support/trackwall-ui.ts";
@@ -47,5 +48,33 @@ describe("git paused by hooks a task in the sandbox wrote (ADR-181 addendum)", (
     expect(await daemon.facade.agents.taskChanges(task.id)).toBeDefined();
     expect(existsSync(task.worktree)).toBe(true);
     expect(daemon.facade.agents.sessions().sessions.some((s) => s.task === task.id && s.run.kind === "running")).toBe(true);
+  }, 60_000);
+
+  test("the repo's details name the task that paused git and accept the hooks there, so the repo is available again", async () => {
+    const { daemon } = trackwall();
+    const page = await trackwall().open();
+    const task = daemon.facade.agents.sessions().tasks.find((t) => t.prompt === PROMPT);
+    if (task === undefined) throw new Error("the task of the first test is not on the list");
+    const hooks = join(daemon.projects, "shop", ".git", "hooks");
+    writeFileSync(join(hooks, "pre-commit"), "#!/bin/sh\nnpx lint-staged --quiet\n");
+
+    await page
+      .getByRole("navigation", { name: "Views" })
+      .getByRole("button", { name: /^Repos/ })
+      .click();
+    await page.getByRole("navigation", { name: "Repo list" }).getByText("shop", { exact: true }).click();
+    const section = page.getByRole("main").getByRole("region", { name: "Git paused" });
+    await section.getByText("Paused by the task in the sandbox:").waitFor();
+    await section.getByText("changed .git/hooks/pre-commit").click();
+    await section.getByText("npx lint-staged --quiet").waitFor();
+    await section.getByRole("button", { name: "Accept these settings" }).click();
+    await section.waitFor({ state: "detached" });
+    expect(await daemon.facade.agents.taskChanges(task.id)).toBeDefined();
+
+    // The task's name opens it in Sessions, where the user can also review the next change.
+    writeFileSync(join(hooks, "pre-push"), "#!/bin/sh\nnpm run lint\n");
+    await section.getByText("changed .git/hooks/pre-push").waitFor();
+    await section.getByRole("button", { name: taskName(task) }).click();
+    await page.getByRole("list", { name: "Task notices" }).getByRole("button", { name: "Git paused: 1 hook changed" }).waitFor();
   }, 60_000);
 });

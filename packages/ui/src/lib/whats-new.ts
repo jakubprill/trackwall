@@ -40,7 +40,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
     id: "git-paused-notice",
     title: "Git paused shows in the task",
-    text: "When an install in a task in the sandbox changes the repo's git hooks, the task shows a yellow Git paused notice: open it to read the hooks and accept them, without ending the task or stopping its session.",
+    text: "When an install in a task in the sandbox changes the repo's git hooks, the task and the repo's page in Repos show a yellow Git paused notice naming the task: open it to read the hooks and accept them, without ending the task or stopping its session.",
     show: { place: { kind: "view", view: "sessions" } },
   },
   {

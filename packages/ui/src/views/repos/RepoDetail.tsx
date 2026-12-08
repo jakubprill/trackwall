@@ -30,6 +30,7 @@ import { RepoCardView } from "./RepoCardView.tsx";
 import { RepoChanges } from "./RepoChanges.tsx";
 import { RepoCommits } from "./RepoCommits.tsx";
 import { RepoFiles } from "./RepoFiles.tsx";
+import { RepoGitPaused } from "./RepoGitPaused.tsx";
 import { RepoMiseTasks } from "./RepoMiseTasks.tsx";
 import { RepoRemoval } from "./RepoRemoval.tsx";
 import { RepoStats } from "./RepoStats.tsx";
@@ -84,6 +85,7 @@ export function RepoDetail({
         onOpen={openActivity}
         onRemoved={onRemoved}
       />
+      <RepoGitPaused conn={conn} repo={repo.id} sessions={sessions} onOpenInSessions={onOpenInSessions} />
       {status.kind === "loading" && <Loading />}
       {status.kind === "unavailable" && (
         <p className="text-destructive text-sm whitespace-pre-wrap">The repo is unavailable: {status.message}</p>

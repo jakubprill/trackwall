@@ -12,9 +12,9 @@ import { CHANGE_LABEL, ChangedText } from "./ChangedText.tsx";
  * addendum): Trackwall runs no git in the repo until they are undone or the user accepts them here, ending its tasks
  * included. The acceptance names the version on screen by its digest, so a change made after the review is refused; a
  * change Trackwall cannot check cannot be accepted, and one whose text is not shown only after the user read it. Shown
- * in the task's "Git paused" section (`TaskGitPaused`) and when ending a task finds git paused (`TaskRemoval`).
+ * in the "Git paused" section of a task and of its repo (`GitPaused`) and when ending a task finds git paused (`TaskRemoval`).
  */
-export function TaskRunSettings({
+export function RunSettingsReview({
   conn,
   task,
   review,

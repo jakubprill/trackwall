@@ -1,12 +1,12 @@
 import type { Session, Task } from "@trackwall/protocol";
 import type { ReactNode } from "react";
+import { GitPaused } from "@/components/GitPaused";
 import type { Connection } from "@/lib/connection";
 import type { TaskSection } from "@/lib/task-notices";
 import { offersRetry } from "@/lib/task-retry";
 import type { TaskDetails as Details } from "@/lib/use-task-details";
 import { ChangeMergeRequests } from "./ChangeMergeRequests.tsx";
 import { SharedFiles } from "./SharedFiles.tsx";
-import { TaskGitPaused } from "./TaskGitPaused.tsx";
 import { TaskIncludedFiles } from "./TaskIncludedFiles.tsx";
 import { TaskMergeRequest } from "./TaskMergeRequest.tsx";
 import { TaskMessages } from "./TaskMessages.tsx";
@@ -47,7 +47,7 @@ export function TaskDetails({
   return (
     <>
       <Section id="git-settings" only={only}>
-        <TaskGitPaused conn={conn} task={task.id} remote={details.runSettings} onAccepted={details.mergeRequest.reload} />
+        <GitPaused conn={conn} task={task.id} remote={details.runSettings} onAccepted={details.mergeRequest.reload} />
       </Section>
       <Section id="included" only={only}>
         <TaskIncludedFiles included={task.included} />

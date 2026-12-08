@@ -1,10 +1,10 @@
-import { agentsApi, type TaskRunSettings as RunSettingsReview, type Task } from "@trackwall/protocol";
+import { agentsApi, type Task, type TaskRunSettings } from "@trackwall/protocol";
 import { useState } from "react";
+import { RunSettingsReview } from "@/components/RunSettingsReview";
 import { Button } from "@/components/ui/button";
 import { errorCode, errorMessage, post } from "@/lib/api";
 import type { Connection } from "@/lib/connection";
 import { useAction } from "@/lib/use-action";
-import { TaskRunSettings } from "./TaskRunSettings.tsx";
 
 /** The daemon's refusal with what would be lost, and the branch choice the request has to be repeated with. */
 interface Refusal {
@@ -13,7 +13,7 @@ interface Refusal {
 }
 
 /** What the panel shows instead of its buttons: a refusal to confirm, or the changed git settings to review (ADR-181 addendum). */
-type Shown = { kind: "refusal"; refusal: Refusal } | { kind: "run-settings"; review: RunSettingsReview } | { kind: "accepted" };
+type Shown = { kind: "refusal"; refusal: Refusal } | { kind: "run-settings"; review: TaskRunSettings } | { kind: "accepted" };
 
 /**
  * Ending a task (ADR-31): the worktree goes together with the files git ignores, and the branch stays or goes
@@ -60,7 +60,7 @@ export function TaskRemoval({
         aria-label={keptInstead ? "End the other attempt" : "End task"}
         className="bg-card flex flex-col gap-3 border-b px-4 py-3"
       >
-        <TaskRunSettings
+        <RunSettingsReview
           conn={conn}
           task={task.id}
           review={shown.review}

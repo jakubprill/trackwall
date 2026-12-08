@@ -12,7 +12,7 @@ import { post } from "./api.ts";
 import { changePartsOf } from "./change-merge-requests.ts";
 import type { Connection } from "./connection.ts";
 import type { LiveFeed } from "./daemon-events.ts";
-
+import { runSettingsGuards } from "./run-settings-guards.ts";
 import { type TaskNoticeInput, taskNotices } from "./task-notices.ts";
 import { type Remote, useRemote } from "./use-remote.ts";
 import { useRunningMiseTasks } from "./use-running-mise-tasks.ts";
@@ -114,7 +114,7 @@ export function useTaskDetails({
  */
 function useRunSettings(conn: Connection, task: Task | undefined, tasks: readonly Task[], off: boolean, pollMs: number) {
   const id = task?.id ?? "";
-  const guarded = task !== undefined && tasks.some((t) => t.repo === task.repo && t.sandbox);
+  const guarded = task !== undefined && runSettingsGuards(task.repo, tasks).length > 0;
   const load = useCallback(() => post(conn, agentsApi.taskRunSettings, { task: id }), [conn, id]);
   const remote = useRemote(off || !guarded ? undefined : load, { pollMs });
   return { remote, shown: remote.error ? undefined : remote.data, checked: !guarded || isChecked(remote) };

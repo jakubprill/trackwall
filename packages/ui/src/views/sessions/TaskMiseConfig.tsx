@@ -1,13 +1,13 @@
 import { agentsApi, type TaskMiseConfig as Config, countLabel, type MiseConfigChange } from "@trackwall/protocol";
 import { ShieldAlert } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { CHANGE_LABEL, ChangedText } from "@/components/ChangedText";
 import { Button } from "@/components/ui/button";
 import { post } from "@/lib/api";
 import type { Connection } from "@/lib/connection";
 import { changedSinceShown, shownReview } from "@/lib/shown-review";
 import { useAction } from "@/lib/use-action";
 import type { TaskDetails } from "@/lib/use-task-details";
-import { CHANGE_LABEL, ChangedText } from "./ChangedText.tsx";
 
 /**
  * The warning above a task's tabs when the agent changed the mise config of its worktree (ADR-59): Trackwall runs no
