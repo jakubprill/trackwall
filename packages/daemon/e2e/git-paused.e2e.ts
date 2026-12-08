@@ -1,18 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { taskName } from "@trackwall/protocol";
-import { sandboxProgramsFolder } from "../test/support/sandbox-programs.ts";
-import { FAKE_COPILOT, ONE_REPO } from "../test/support/session-api.ts";
+import { daemonSandboxHost } from "../src/modules/agents/copilot-sandbox.ts";
+import { ONE_REPO } from "../test/support/session-api.ts";
 import { showSessions, useTrackwall, waitForTerminal } from "./support/trackwall-ui.ts";
 
 const PROMPT = "Add a discount to the cart";
-const PATH = `${sandboxProgramsFolder()}${delimiter}${process.env.PATH ?? ""}`;
 
+// The tasks run in Copilot CLI's sandbox as the daemon sees it, whatever this runner allows (its container runs as root,
+// which the sandbox refuses there): the fake Copilot CLI only notes `--sandbox`, and the guard is the daemon's own.
 const trackwall = useTrackwall({
   ...ONE_REPO,
   sandboxTasks: "all",
-  copilot: { command: FAKE_COPILOT.command, env: () => ({ ...process.env, PATH }) },
+  sandboxHost: { ...daemonSandboxHost(false), platform: "win32" },
 });
 
 describe("git paused by hooks a task in the sandbox wrote (ADR-181 addendum)", () => {

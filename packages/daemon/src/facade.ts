@@ -52,6 +52,7 @@ import {
 } from "./modules/agents/agents.ts";
 import { AUTO_REVIEWS_FORMAT } from "./modules/agents/auto-reviews.ts";
 import { resolveCopilot } from "./modules/agents/copilot-command.ts";
+import type { SandboxHost } from "./modules/agents/copilot-sandbox.ts";
 import { LAST_SUPERVISOR_FORMAT } from "./modules/agents/last-supervisor.ts";
 import { PARKED_SESSIONS_FILE, PARKED_SESSIONS_FORMAT } from "./modules/agents/parked-sessions.ts";
 import { RESUMABLE_SESSIONS_FORMAT } from "./modules/agents/resumable-sessions.ts";
@@ -331,6 +332,12 @@ export interface FacadeOptions {
   diskSpace?: (folder: string) => Promise<DiskSpace>;
   /** Only for tests, like `diskSpace`, so that the report does not depend on the runner's antivirus; the daemon leaves it out for `measureFileWrites` (ADR-255). */
   measureFileWrites?: (folder: string, files: number) => Promise<number>;
+  /**
+   * Only for tests that need tasks in Copilot CLI's sandbox on a runner where it cannot run (the E2E tests' container runs
+   * as root); the daemon leaves it out for this system as it is (`daemonSandboxHost`, ADR-181). The fake Copilot CLI only
+   * notes the `--sandbox` it gets.
+   */
+  sandboxHost?: SandboxHost;
   /** Only for tests, which point the container's health at a folder of control group files; the daemon leaves it out for `/sys/fs/cgroup` (ADR-279). */
   controlGroupRoot?: string;
   /** The folder the daemon serves the UI from: the error journal maps the UI's frames with its source maps (ADR-94). */
@@ -445,6 +452,7 @@ export function createFacade(o: FacadeOptions): Facade {
   });
   const agents = new Agents({
     inContainer: o.inContainer,
+    sandboxHost: o.sandboxHost,
     procs,
     // `terminals` needs `agents` for the task worktrees, so it is made below; a task ends only after both.
     closeFolderTerminal: (task): Promise<void> => terminals.closeTask(task),
