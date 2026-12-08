@@ -181,7 +181,7 @@ describe.skipIf(process.versions.bun === undefined)("main session over MCP (real
     expect(exited.session?.run).not.toHaveProperty("lastLines");
 
     // A task without a session (closed in the UI or after a daemon restart) has nothing to wait for.
-    daemon.facade.agents.dismiss(taskSession);
+    await daemon.facade.agents.dismiss(taskSession);
     const orphan = WaitForSessionResult.parse(
       (await call(mainClient, "wait_for_session", { task: task.id, timeoutSeconds: 10 })).structuredContent,
     );

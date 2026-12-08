@@ -219,7 +219,7 @@ describe.skipIf(process.versions.bun === undefined)("Copilot CLI sessions (real 
     await waitFor(agents, started.id, () => /helper PID: \d+/.test(window.text()), "helper process");
     const helperPid = Number(/helper PID: (\d+)/.exec(window.text())?.[1]);
     expect(isAlive(helperPid)).toBe(true);
-    expect(() => agents.dismiss(started.id)).toThrow("the session is still running");
+    await expect(agents.dismiss(started.id)).rejects.toThrow("the session is still running");
 
     const stopped = await agents.stop(started.id);
     expect(stopped.run).toMatchObject({ kind: "exited", stoppedByUser: true });
@@ -228,7 +228,7 @@ describe.skipIf(process.versions.bun === undefined)("Copilot CLI sessions (real 
     expect(existsSync(join(home, "sessions", started.id))).toBe(true);
 
     expect(window.closed()).toBe(false);
-    expect(agents.dismiss(started.id).sessions).toEqual([]);
+    expect((await agents.dismiss(started.id)).sessions).toEqual([]);
     expect(window.closed()).toBe(true);
     expect(existsSync(join(home, "sessions", started.id))).toBe(false);
   }, 60_000);
@@ -559,7 +559,7 @@ describe.skipIf(process.versions.bun === undefined)("Copilot CLI sessions (real 
     await agents.stop(first.id);
 
     const starting = agents.startSupervisor("new", "terminal");
-    agents.dismiss(first.id);
+    await agents.dismiss(first.id);
     const next = await starting;
     expect(agents.sessions().sessions.map((s) => s.id)).toEqual([next.id]);
     await agents.stop(next.id);

@@ -1,0 +1,35 @@
+import { FREE_SESSION, type ParkedSession, type Repo } from "@trackwall/protocol";
+
+/**
+ * Parked sessions in the Sessions view (ADR-310): the Open and Parked lists, and what changed in
+ * a parked session's repo since, which the user should know before Resume.
+ */
+
+/** Which list the Sessions view shows: the sessions on the list, or those parked and closed recently. */
+export type SessionShelf = "open" | "parked";
+
+/** The parked sessions, which stay until the user removes them, and the ones closed recently, each newest first. */
+export function parkedShelves(list: readonly ParkedSession[]): { parked: ParkedSession[]; closed: ParkedSession[] } {
+  return { parked: list.filter((e) => e.kind === "parked"), closed: list.filter((e) => e.kind === "closed") };
+}
+
+/** Where the parked session worked: its repo and the branch it had, or the projects folder. */
+export function parkedPlace(entry: Pick<ParkedSession, "repo" | "branch">): string {
+  if (entry.repo === null) return `${FREE_SESSION} · projects folder`;
+  return entry.branch === null ? entry.repo : `${entry.repo} · ${entry.branch}`;
+}
+
+/**
+ * What the user should know before Resume about the repo the session worked in: gone from the projects folder, or on
+ * another branch than when it was parked. `undefined` when nothing changed or the repo's status is not known yet.
+ * `repos` is the answer for the session's repo: empty when the repo is no longer in the projects folder.
+ */
+export function parkedRepoChange(entry: Pick<ParkedSession, "repo" | "branch">, repos: readonly Repo[] | undefined): string | undefined {
+  if (entry.repo === null || repos === undefined) return undefined;
+  const repo = repos.find((r) => r.id === entry.repo);
+  if (repo === undefined) return `${entry.repo} is no longer in your projects folder, so the session cannot start there again.`;
+  if (repo.status.kind !== "ok" || repo.status.branch === entry.branch) return undefined;
+  const now = repo.status.branch ?? "a detached HEAD";
+  const then = entry.branch ?? "a detached HEAD";
+  return `${entry.repo} is now on ${now}; it was on ${then} when the session left the list. The agent will see the files as they are now.`;
+}

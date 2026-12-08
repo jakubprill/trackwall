@@ -1,0 +1,45 @@
+{
+  "entries": [
+    {
+      "kind": "parked",
+      "title": "Checkout total jumps with a double coupon",
+      "handoff": "Found the cause in applyCoupon(); next: make the reducer idempotent.",
+      "at": "2026-12-08T09:12:00.000Z",
+      "branch": "feature/checkout",
+      "start": {
+        "session": "7c4d2e10-0000-4000-8000-000000000000",
+        "repo": "shop",
+        "supervisor": false,
+        "task": null,
+        "hasConversation": true,
+        "view": "terminal",
+        "model": null,
+        "javaNavigation": false,
+        "approvals": "ask",
+        "checkpoint": null,
+        "runSettings": null
+      }
+    },
+    {
+      "kind": "closed",
+      "title": "Release notes draft",
+      "handoff": null,
+      "at": "2026-12-08T08:00:00.000Z",
+      "branch": null,
+      "start": {
+        "session": "8d5e3f21-0000-4000-8000-000000000000",
+        "repo": null,
+        "supervisor": false,
+        "task": null,
+        "hasConversation": true,
+        "view": "conversation",
+        "conversation": "8d5e3f21-0000-4000-8000-000000000001",
+        "model": "claude-sonnet-4.6",
+        "javaNavigation": false,
+        "approvals": "ask",
+        "checkpoint": null,
+        "runSettings": null
+      }
+    }
+  ]
+}

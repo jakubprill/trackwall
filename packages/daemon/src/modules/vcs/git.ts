@@ -244,6 +244,14 @@ export async function symbolicRef(dir: string, ref: string): Promise<string | un
   );
 }
 
+/** The branch checked out in `dir`; `null` on a detached HEAD or when git cannot read HEAD. */
+export async function checkedOutBranch(dir: string): Promise<string | null> {
+  const ref = await symbolicRef(dir, "HEAD");
+  return ref?.startsWith(LOCAL_BRANCHES) ? ref.slice(LOCAL_BRANCHES.length) : null;
+}
+
+const LOCAL_BRANCHES = "refs/heads/";
+
 /**
  * The default branch of `remote` from `refs/remotes/<remote>/HEAD` (set by `git clone`), without asking the server; `undefined`
  * when it is missing or points to a remote branch that no longer exists.

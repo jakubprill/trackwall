@@ -20,6 +20,7 @@ export const ConfigEntryId = z.enum([
   "resumable-sessions-file",
   "folder-terminals-file",
   "last-supervisor-file",
+  "parked-sessions-file",
   "agent-queues-file",
   "verifications-file",
   "reproduction-checks-file",
@@ -140,6 +141,14 @@ export const CONFIG_ENTRIES: Record<ConfigEntryId, ConfigEntryInfo> = {
     internal: true,
     purpose: "The supervisor conversation that Start resumes.",
     docs: "supervisor",
+  },
+  "parked-sessions-file": {
+    place: "state",
+    kind: "file",
+    writer: "trackwall",
+    internal: true,
+    purpose: "The sessions you parked or closed recently, which Resume starts again.",
+    docs: "sessions",
   },
   "agent-queues-file": {
     place: "state",

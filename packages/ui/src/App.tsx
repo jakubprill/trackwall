@@ -49,6 +49,7 @@ import { useFileDrop } from "@/lib/use-file-drop";
 import { useHomeOnBar } from "@/lib/use-home-on-bar";
 import { useJumpRequest } from "@/lib/use-jump-request";
 import { useNewWindow } from "@/lib/use-new-window";
+import { useParkedSessions } from "@/lib/use-parked-sessions";
 import { useRepoWatch } from "@/lib/use-repo-watch";
 import { useSessionLink } from "@/lib/use-session-link";
 import { useSessionTree } from "@/lib/use-session-tree";
@@ -180,6 +181,7 @@ export function App() {
   const mcpCallsLive = useMemo(() => events?.feed("mcp.calls.changed"), [events]);
   const terminalsLive = useMemo(() => events?.feed("terminals.changed"), [events]);
   const outcomes = useTaskOutcomes(conn, events);
+  const parked = useParkedSessions(conn, events);
   // The supervisor's start card and the Sessions view wait for the projects folder, and Sessions sets it (ADR-289).
   const workspace = useWorkspaceSettings(conn);
   const projectsDir = workspace.data?.projectsDir;
@@ -366,6 +368,7 @@ export function App() {
                           <SessionsView
                             conn={conn}
                             sessions={sessions}
+                            parked={parked}
                             runningLive={runningLive}
                             selected={session}
                             onSelect={openInSessions}

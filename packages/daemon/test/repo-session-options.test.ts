@@ -122,7 +122,7 @@ describe.skipIf(process.versions.bun === undefined)(
 
       await agents.stop(session.id);
       await waitFor(agents, session.id, (s) => s.run.kind === "exited", "the end of the session");
-      agents.dismiss(session.id);
+      await agents.dismiss(session.id);
       // Close answers at once; the folder goes right after it.
       const deadline = Date.now() + 5000;
       while (existsSync(data) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));

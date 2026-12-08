@@ -53,6 +53,7 @@ import {
 import { AUTO_REVIEWS_FORMAT } from "./modules/agents/auto-reviews.ts";
 import { resolveCopilot } from "./modules/agents/copilot-command.ts";
 import { LAST_SUPERVISOR_FORMAT } from "./modules/agents/last-supervisor.ts";
+import { PARKED_SESSIONS_FILE, PARKED_SESSIONS_FORMAT } from "./modules/agents/parked-sessions.ts";
 import { RESUMABLE_SESSIONS_FORMAT } from "./modules/agents/resumable-sessions.ts";
 import { withMiseVars } from "./modules/agents/session-env.ts";
 import { frameFile, STACK_TRACE_LIST_MAX_BYTES, STACK_TRACE_SOURCE_GLOBS } from "./modules/agents/stack-trace-frames.ts";
@@ -281,6 +282,7 @@ export const STATE_FILES: StateFiles = {
   [KNOWLEDGE_APPROVALS_FILE]: approvalsFormat(KnowledgeName),
   [WORK_BACKUP_INFO_FILE]: WORK_BACKUP_INFO_FORMAT,
   [SHELL_PLACES_FILE]: SHELL_PLACES_FORMAT,
+  [PARKED_SESSIONS_FILE]: PARKED_SESSIONS_FORMAT,
 };
 const LOGS_DIR = "logs";
 /** The limit of one source JSONL file; with the previous file after rotation a source takes at most twice that. */
@@ -624,6 +626,7 @@ export function createFacade(o: FacadeOptions): Facade {
       "resumable-sessions-file": join(o.home, RESUMABLE_SESSIONS_FILE),
       "folder-terminals-file": join(o.home, SHELL_PLACES_FILE),
       "last-supervisor-file": join(o.home, LAST_SUPERVISOR_FILE),
+      "parked-sessions-file": join(o.home, PARKED_SESSIONS_FILE),
       "agent-queues-file": join(o.home, AGENT_QUEUES_FILE),
       "verifications-file": join(o.home, VERIFICATIONS_FILE),
       "reproduction-checks-file": join(o.home, REPRODUCTION_CHECKS_FILE),

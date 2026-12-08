@@ -442,7 +442,7 @@ describe.skipIf(process.versions.bun === undefined)("the supervisor's last conve
     await waitFor(agents, supervisor.id, () => agents.sessions().lastSupervisor === supervisor.id, "the supervisor's conversation");
     window.attachment.detach();
     await agents.stop(supervisor.id);
-    agents.dismiss(supervisor.id);
+    await agents.dismiss(supervisor.id);
     await stopDaemon(before);
 
     const after = await startDaemon({ home: before.home, projects: before.projects });
