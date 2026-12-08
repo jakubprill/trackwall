@@ -2,9 +2,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parkedApi } from "@trackwall/protocol";
+import { parkedApi, WriteParkHandoffResult } from "@trackwall/protocol";
 import { conversationsDir } from "../src/infra/copilot-home.ts";
 import { viewer, waitFor } from "./support/agents.ts";
+import { gitIn } from "./support/git-repo.ts";
+import { connectSessionClient } from "./support/mcp-client.ts";
 import { FAKE_COPILOT, startSessionApi } from "./support/session-api.ts";
 
 // Parked sessions (ADR-310) on the real facade, a real PTY and git, and the fake Copilot CLI, which keeps a conversation
@@ -190,5 +192,87 @@ describe.skipIf(process.versions.bun === undefined)("parked sessions (real PTY a
       agents.resumeParked(second.id),
       expect(agents.resumeParked(second.id)).rejects.toThrow("the session is already on the Sessions list"),
     ]);
+  }, 60_000);
+
+  test("Ask the agent types the request for a handoff, and the agent's write_park_handoff puts it beside the session for Park", async () => {
+    const daemon = await startDaemon(mkdtempSync(join(tmpdir(), "trackwall-copilot-home-")));
+    const { agents } = daemon.facade;
+    const session = await agents.start("shop", "why does the checkout total jump?");
+    const window = viewer(agents, session.id);
+    // The fake's turn starts with the user's line and asks for an approval; the answer ends it, and the agent waits.
+    window.attachment.input("start\r");
+    await waitFor(agents, session.id, (s) => s.state?.state === "Approval", "the turn's approval");
+    window.attachment.input("1");
+    await waitFor(agents, session.id, (s) => s.state?.state === "Input", "the end of the first turn");
+
+    const asked = await daemon.post(parkedApi.askHandoff, { session: session.id });
+
+    expect(asked.handoffDraft).toEqual({ state: "asked", at: expect.any(String) });
+    await waitFor(
+      agents,
+      session.id,
+      () =>
+        window
+          .unwrappedText()
+          .includes("The user wants to park this session in Trackwall and come back to it later: call write_park_handoff"),
+      "the typed request for a handoff",
+    );
+
+    const client = await connectSessionClient(daemon.api.port, daemon.home, session.id);
+    const written = await client.callTool({
+      name: "write_park_handoff",
+      arguments: { handoff: "Found the cause in applyCoupon().\nNext: a test for two coupons; nothing uncommitted." },
+    });
+    await client.close();
+    window.attachment.detach();
+
+    expect(WriteParkHandoffResult.parse(written.structuredContent)).toEqual({ waitsFor: "user_park" });
+    expect(agents.session(session.id).handoffDraft).toEqual({
+      state: "written",
+      text: "Found the cause in applyCoupon().\nNext: a test for two coupons; nothing uncommitted.",
+      at: expect.any(String),
+    });
+  }, 60_000);
+
+  test("Ask the agent is refused where Park is, and write_park_handoff from a task's session is refused", async () => {
+    const daemon = await startDaemon(mkdtempSync(join(tmpdir(), "trackwall-copilot-home-")));
+    const { agents } = daemon.facade;
+    const supervisor = await agents.startSupervisor("new", "terminal");
+    const task = await agents.createTask("shop", "fix the build");
+    const taskSession = agents.sessions().sessions.find((s) => s.task === task.id)?.id;
+    if (taskSession === undefined) throw new Error(`task ${task.id} has no session`);
+
+    await expect(daemon.post(parkedApi.askHandoff, { session: supervisor.id })).rejects.toThrow(
+      "the supervisor goes on with Resume in its panel",
+    );
+    const client = await connectSessionClient(daemon.api.port, daemon.home, taskSession);
+    const refused = await client.callTool({ name: "write_park_handoff", arguments: { handoff: "Done." } });
+    await client.close();
+
+    expect(refused.isError).toBe(true);
+    expect(JSON.stringify(refused.content)).toContain("a task stays on the list; pause it instead");
+  }, 60_000);
+
+  test("a session resumed onto another branch than it was parked on is told to look at the repo again, and one on the same branch is not", async () => {
+    const copilotHome = mkdtempSync(join(tmpdir(), "trackwall-copilot-home-"));
+    const daemon = await startDaemon(copilotHome);
+    const { agents } = daemon.facade;
+    const moved = await sessionWithConversation(daemon);
+    const stayed = await sessionWithConversation(daemon);
+    await agents.park(moved.id, "Moved", "");
+    await agents.park(stayed.id, "Stayed", "");
+    const told = "This session was parked in Trackwall and has just been resumed, and its repo has another branch checked out";
+
+    await agents.resumeParked(stayed.id);
+    const stayedWindow = viewer(agents, stayed.id);
+    await waitFor(agents, stayed.id, (s) => s.state?.state === "Input", "the resumed session's input box");
+    gitIn(join(daemon.projects, "shop"), "checkout", "-q", "-b", "feature/coupons");
+    await agents.resumeParked(moved.id);
+    const movedWindow = viewer(agents, moved.id);
+    await waitFor(agents, moved.id, () => movedWindow.unwrappedText().includes(told), "the typed branch notice");
+
+    expect(stayedWindow.unwrappedText()).not.toContain(told);
+    stayedWindow.attachment.detach();
+    movedWindow.attachment.detach();
   }, 60_000);
 });

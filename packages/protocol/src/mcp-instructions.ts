@@ -46,6 +46,7 @@ const {
   sendMessage,
   askProposer,
   copyToClipboard,
+  writeParkHandoff,
   resumeTask,
   getMessages,
   getUpdates,
@@ -67,7 +68,7 @@ export const MCP_INSTRUCTIONS = [
     "files and code into repo cards and a graph of connections between apps, runs mise tasks and Copilot CLI sessions. " +
     `Its tools give you that knowledge. ${runMiseTask.name} and ${stopMiseTask.name} start and stop mise tasks, ` +
     `${startService.name} and ${stopService.name} start and stop services, ` +
-    `${proposeTask.name}, ${proposeChange.name}, ${proposeFolderAction.name}, ${proposeRoutine.name}, ${proposeKnowledge.name}, ${createItem.name}, ${updateItem.name}, ${askToCloseItem.name}, ${reportResult.name} and ${copyToClipboard.name} record text for the user, and no tool edits repo files or configuration directly.`,
+    `${proposeTask.name}, ${proposeChange.name}, ${proposeFolderAction.name}, ${proposeRoutine.name}, ${proposeKnowledge.name}, ${createItem.name}, ${updateItem.name}, ${askToCloseItem.name}, ${reportResult.name}, ${copyToClipboard.name} and ${writeParkHandoff.name} record text for the user, and no tool edits repo files or configuration directly.`,
   "",
   "How to work with it:",
   `- Find repos: ${listRepos.name} (narrow it with tags such as java, bff or frontend) gives the repo ids the other tools ` +

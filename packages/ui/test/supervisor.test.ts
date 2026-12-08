@@ -33,6 +33,7 @@ function session(id: string, repo: string | null, run: Session["run"]["kind"] = 
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,

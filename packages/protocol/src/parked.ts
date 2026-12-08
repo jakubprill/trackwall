@@ -3,6 +3,7 @@ import { Session, SessionId } from "./agents.ts";
 import { apiEndpoints } from "./api.ts";
 import { SessionView } from "./conversation.ts";
 import { cutText } from "./cut-text.ts";
+import { PARKED_HANDOFF_MAX } from "./handoff-draft.ts";
 import { sessionPlace } from "./session-label.ts";
 import { singleLine } from "./single-line.ts";
 import { RepoId } from "./workspace.ts";
@@ -23,8 +24,6 @@ export const CLOSED_RECENTLY_DAYS = 7;
 export const CLOSED_RECENTLY_MAX = 20;
 
 export const PARKED_TITLE_MAX = 120;
-/** The handoff: a few lines on what the session found and what comes next. */
-export const PARKED_HANDOFF_MAX = 4000;
 
 /** The name in the Parked list: one line, as a session's name shows. */
 export const ParkedTitle = singleLine(z.string().trim().min(1).max(PARKED_TITLE_MAX), "the name");
@@ -72,12 +71,22 @@ export const parkedApi = {
    * `bad_request`, and the entry stays for the user to read or remove.
    */
   resume: endpoint("resume", ParkedRequest, Session),
+  /**
+   * Asks the running session's agent to write the handoff for Park (ADR-311): the session's `handoffDraft` is `asked`
+   * until the agent calls `write_park_handoff`, then holds its text. Refused like Park for a session that is not parked, and
+   * for one that is not running.
+   */
+  askHandoff: endpoint("ask-handoff", ParkedRequest, Session),
   /** Removes the entry; Copilot CLI keeps the conversation as before. */
   remove: endpoint("remove", ParkedRequest, z.array(ParkedSession)),
 };
 
-/** The window title Copilot CLI sets before it names the conversation, which says nothing about the work. */
-const COPILOT_DEFAULT_TITLE = "GitHub Copilot";
+/**
+ * Copilot CLI's own name in its window title: the whole title before the first prompt, then after the prompt as
+ * "{prompt} - GitHub Copilot" (the reference its contract tests keep, ADR-67). It says nothing about the work.
+ */
+const COPILOT_TITLE = "GitHub Copilot";
+const COPILOT_TITLE_SUFFIX = ` - ${COPILOT_TITLE}`;
 
 /**
  * The name of a session in the Parked list unless the user gives one: what the agent works on, from its window title, or
@@ -85,6 +94,7 @@ const COPILOT_DEFAULT_TITLE = "GitHub Copilot";
  */
 export function parkedTitleOf(session: Pick<Session, "repo" | "supervisor" | "windowTitle">): string {
   const title = session.windowTitle?.replace(/\p{Cc}+/gu, " ").trim();
-  const named = title !== undefined && title !== "" && title !== COPILOT_DEFAULT_TITLE;
-  return cutText(named ? title : sessionPlace(session), PARKED_TITLE_MAX);
+  const work = title?.endsWith(COPILOT_TITLE_SUFFIX) ? title.slice(0, -COPILOT_TITLE_SUFFIX.length).trim() : title;
+  const named = work !== undefined && work !== "" && work !== COPILOT_TITLE;
+  return cutText(named ? work : sessionPlace(session), PARKED_TITLE_MAX);
 }

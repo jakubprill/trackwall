@@ -61,6 +61,7 @@ function session(model: string | null, modelInUse: string | null): Session {
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model,
     modelInUse,

@@ -21,6 +21,7 @@ function session(fields: Partial<Session> & Pick<Session, "id">): Session {
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,

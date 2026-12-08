@@ -137,6 +137,7 @@ describe("what works in the repo folder itself", () => {
       view: "terminal",
       readRequest: null,
       copyRequest: null,
+      handoffDraft: null,
       usage: null,
       model: null,
       modelInUse: null,

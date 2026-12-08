@@ -41,6 +41,7 @@ function session(id: string, state: Session["state"], run: Session["run"] = runn
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,

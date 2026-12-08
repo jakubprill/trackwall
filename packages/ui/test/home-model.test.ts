@@ -43,6 +43,7 @@ function session(id: string, repoId: string, over: Partial<Session> = {}): Sessi
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,

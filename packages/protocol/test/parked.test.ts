@@ -10,6 +10,13 @@ describe("the name of a parked session (ADR-310)", () => {
 
   test("is the place while Copilot CLI shows only its own name as the title", () => {
     expect(parkedTitleOf({ repo: "shop", supervisor: false, windowTitle: "GitHub Copilot" })).toBe("shop");
+    expect(parkedTitleOf({ repo: "shop", supervisor: false, windowTitle: " - GitHub Copilot" })).toBe("shop");
+  });
+
+  test("leaves out the name Copilot CLI adds after the prompt in its title", () => {
+    expect(parkedTitleOf({ repo: "shop", supervisor: false, windowTitle: "Fix the coupon total - GitHub Copilot" })).toBe(
+      "Fix the coupon total",
+    );
   });
 
   test("is cut to fit the Parked list", () => {

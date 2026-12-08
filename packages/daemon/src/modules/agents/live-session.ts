@@ -22,6 +22,7 @@ import { CopilotSessionState, RETYPE_AFTER_MS } from "./copilot-session-state.ts
 import { CopilotSubagents } from "./copilot-subagents.ts";
 import type { CopilotUsageLog } from "./copilot-usage-log.ts";
 import { CopyRequestSlot } from "./copy-request.ts";
+import { HandoffDraftSlot } from "./handoff-draft.ts";
 import { HookTail } from "./hook-tail.ts";
 import { ReadRequestClock } from "./read-request.ts";
 import { SessionAttention } from "./session-attention.ts";
@@ -230,6 +231,7 @@ export class LiveSession implements AgentSession {
   #submitTimer: NodeJS.Timeout | undefined;
   readonly #readRequest = new ReadRequestClock();
   readonly copyRequest = new CopyRequestSlot();
+  readonly handoffDraft = new HandoffDraftSlot();
   readonly #dialogs: SessionDialogs;
   /**
    * Approvals Copilot CLI drew before their hooks reached the daemon that the user already answered (ADR-71): when such
@@ -542,6 +544,7 @@ export class LiveSession implements AgentSession {
       view: "terminal",
       readRequest: run.kind === "running" ? this.#readRequestView() : null,
       copyRequest: run.kind === "running" ? this.copyRequest.request : null,
+      handoffDraft: run.kind === "running" ? this.handoffDraft.draft : null,
       usage: this.#usage.current(),
       model: this.model,
       modelInUse: this.#usage.modelInUse(),

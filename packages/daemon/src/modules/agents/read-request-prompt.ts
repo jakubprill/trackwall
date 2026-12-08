@@ -21,6 +21,11 @@ const ROUND_UNDONE =
 /** Nothing to read either: the merge commit on the task branch says what came in (ADR-245). */
 const REFRESHED =
   "The user merged the newest commits of your task's base branch into your task branch in Trackwall: files in the worktree may have changed, so check git log and read again the files you work on before you go on.";
+/** The user's Park asks for it (ADR-311); the handoff goes back through the tool, never as keys. */
+const PARK_HANDOFF = `The user wants to park this session in Trackwall and come back to it later: call ${mcpTools.writeParkHandoff.name} ${SERVER} with what you found, the next step and anything left uncommitted, in a few lines, then end your turn.`;
+/** Nothing to read either: git itself shows the branch (ADR-311); no branch name goes into the keys. */
+const PARKED_BRANCH_MOVED =
+  "This session was parked in Trackwall and has just been resumed, and its repo has another branch checked out than when it was parked: check git status and git log, and read again the files you work on before you go on.";
 /** The one part with nothing to read: that the user trusted a mise config is the whole news (ADR-92). */
 const TRUST_NOTICE = `The user trusted the mise config that refused your last ${mcpTools.runMiseTask.name}, ${mcpTools.verifyTask.name} or ${mcpTools.startService.name} in Trackwall: run it again if you still need it.`;
 
@@ -43,6 +48,10 @@ export interface Unread {
   updates: number;
   /** The user trusted the mise config a run of the session was refused for (ADR-92). */
   trustNotice: boolean;
+  /** The user asked the agent to write the handoff for Park, and it has not yet (ADR-311). */
+  parkHandoff: boolean;
+  /** The session was resumed from the Parked list onto another branch, and the agent has not been told (ADR-311). */
+  parkedBranchMoved: boolean;
 }
 
 /** The prompt for what waits, or `undefined` when nothing does. */
@@ -57,11 +66,14 @@ export function readRequestPrompt({
   refreshed,
   updates,
   trustNotice,
+  parkHandoff,
+  parkedBranchMoved,
 }: Unread): string | undefined {
   const parts = [
     // First: what the agent reads next may refer to the changes that are gone.
     roundUndone && ROUND_UNDONE,
     refreshed && REFRESHED,
+    parkedBranchMoved && PARKED_BRANCH_MOVED,
     reviewComments > 0 && REVIEW,
     pipelineFix && PIPELINE_FIX,
     testFix && TEST_FIX,
@@ -70,6 +82,7 @@ export function readRequestPrompt({
     handoffMoved && HANDOFF,
     updates > 0 && UPDATES,
     trustNotice && TRUST_NOTICE,
+    parkHandoff && PARK_HANDOFF,
   ].filter((part) => part !== false);
   return parts.length > 0 ? parts.join(" ") : undefined;
 }

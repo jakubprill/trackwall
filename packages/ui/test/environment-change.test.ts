@@ -22,6 +22,7 @@ function session(state: "Working" | "Input" | null, run: Session["run"] = runnin
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,
