@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { removeFolder, removeIfPresent } from "../../infra/remove-folder.ts";
-import { existingCommit, git, revParse, symbolicRef } from "./git.ts";
+import { checkedOutBranch, existingCommit, git, revParse } from "./git.ts";
 import { readConfig } from "./git-config.ts";
 import { parseStatus } from "./parse.ts";
 import { pathKey } from "./path-key.ts";
@@ -37,8 +37,7 @@ export async function defaultBase(dir: string): Promise<WorktreeBase> {
   // Not `revParse`: a repo git cannot read (a damaged `HEAD`) is not a repo without commits, and git's error says what is wrong.
   const head = await existingCommit(dir, "HEAD");
   if (!head) throw new Error("the repo has no commits yet");
-  const current = await symbolicRef(dir, "HEAD");
-  return { branch: current?.startsWith("refs/heads/") ? current.slice("refs/heads/".length) : null, commit: head };
+  return { branch: await checkedOutBranch(dir), commit: head };
 }
 
 /**

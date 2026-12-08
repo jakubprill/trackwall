@@ -44,6 +44,12 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     show: { place: { kind: "view", view: "sessions" } },
   },
   {
+    id: "park-sessions",
+    title: "Park a session and come back to it",
+    text: "Park puts a session aside with a name and a handoff on where it stopped; it leaves the list, does not come back after an update, and Resume in the Parked tab starts it again with its conversation. A session you close stays under Closed recently for 7 days.",
+    show: { place: { kind: "view", view: "sessions" } },
+  },
+  {
     id: "session-shows-plan-items-asked-to-close",
     title: "The session names the Plan item its agent asks to close",
     text: "When a session's agent asks you to close a Plan item, a strip under the session's header names it, with Close item and Keep open; its title opens the item in Plan, even when the agent's answer gives no link.",
@@ -60,12 +66,6 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     title: "A task without a prompt",
     text: "Leave the prompt empty and press Open empty task: the task gets its worktree, its agent waits for you, and your first message in its session becomes its prompt.",
     show: { place: { kind: "new-session" } },
-  },
-  {
-    id: "agents-ask-to-close-plan-items",
-    title: "Agents ask to close Plan items",
-    text: "An agent that finished an item's work asks you to close it instead of telling you to: Plan's icon counts them, and Asks to close in Plan lists them with Close and Keep open; every item an agent names is a link that opens it.",
-    show: { place: { kind: "view", view: "plan" } },
   },
   {
     id: "tips",

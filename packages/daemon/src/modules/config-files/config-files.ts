@@ -33,6 +33,7 @@ type StateEntryId =
   | "resumable-sessions-file"
   | "folder-terminals-file"
   | "last-supervisor-file"
+  | "parked-sessions-file"
   | "agent-queues-file"
   | "verifications-file"
   | "reproduction-checks-file"
@@ -152,6 +153,7 @@ export class ConfigFiles {
       case "resumable-sessions-file":
       case "folder-terminals-file":
       case "last-supervisor-file":
+      case "parked-sessions-file":
       case "agent-queues-file":
       case "verifications-file":
       case "reproduction-checks-file":

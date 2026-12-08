@@ -28,6 +28,7 @@ import {
   type MergeRequestComments,
   type MessageAttachment,
   type MiseTarget,
+  type ParkedSession,
   type PausedTask,
   type PipelineFix,
   type PromptDelivery,
@@ -94,6 +95,7 @@ import { ListedSessions } from "./listed-sessions.ts";
 import { LiveSession, type SessionEvent, type SessionWindow } from "./live-session.ts";
 import { MiseTrustNotices, type TrustRecipient, trustRecipientOf } from "./mise-trust-notices.ts";
 import { modelArgs, modelOfArgs } from "./model-args.ts";
+import { PARKED_SESSIONS_FILE, ParkedSessions } from "./parked-sessions.ts";
 import { proposedByOf, proposerExists, proposerKeyOf, proposerKind, proposerOf } from "./proposer.ts";
 import { readRequestPrompt } from "./read-request-prompt.ts";
 import { type RulesVcs, readRepoRules } from "./repo-rules.ts";
@@ -122,6 +124,7 @@ import {
   sessionsDir,
   type TerminalLaunch,
 } from "./session-launcher.ts";
+import { SessionParking } from "./session-parking.ts";
 import { SessionTokens } from "./session-tokens.ts";
 import { outcome, sessionWaitStatus, type WaitOutcome, waitUntilSettled } from "./session-wait.ts";
 import { SupervisorSessions } from "./supervisor-sessions.ts";
@@ -172,6 +175,12 @@ interface LaunchWithOptions {
   /** Before the session's own arguments, as a task's model (ADR-98). */
   args?: readonly string[];
   lspServers?: Record<string, LspServer>;
+}
+
+/** What parking a repo session reads from its repo (ADR-310). */
+interface ParkingVcs {
+  /** The branch checked out in the repo `dir`; `null` on a detached HEAD. */
+  checkedOutBranch(dir: string): Promise<string | null>;
 }
 
 /** What `agents` needs from `procs`; wired in the facade. */
@@ -253,7 +262,7 @@ export interface AgentsDeps {
    * Task worktrees and branches (ADR-31), the round commits in them (ADR-168), the repo's rules at a task's base (ADR-234),
    * and the merge of a task's refresh from its base branch (ADR-245).
    */
-  vcs: TasksVcs & RoundsVcs & RulesVcs & RefreshVcs & CheckpointVcs;
+  vcs: TasksVcs & RoundsVcs & RulesVcs & RefreshVcs & CheckpointVcs & ParkingVcs;
   /**
    * The daemon's state directory; sessions keep their files in `sessions/<session>/` and tasks their list in `tasks.json`
    * (worktrees saved before ADR-84 are in `worktrees/<repo>/`, newer ones in the task worktrees folder of `workspace`).
@@ -330,6 +339,8 @@ export class Agents {
   readonly #coordination: TaskCoordination;
   readonly #supervisor: SupervisorSessions;
   readonly #resumable: ResumableSessions;
+  /** Parked sessions and sessions closed recently, which only the user's Resume starts again (ADR-310). */
+  readonly #parking: SessionParking;
   /** The sessions the previous daemon left running, until `resumeLeftSessions` takes them (ADR-95). */
   #left: ResumableSession[] = [];
   readonly #lastSupervisor: LastSupervisorFile;
@@ -389,6 +400,18 @@ export class Agents {
       resumable: this.#resumable,
       lastSupervisor: this.#lastSupervisor,
       sessionTask: (task) => this.#tasks.sessionTask(task),
+      log: deps.log,
+    });
+    this.#parking = new SessionParking({
+      sessions: this.#sessions,
+      file: new ParkedSessions(join(deps.home, PARKED_SESSIONS_FILE), deps.log),
+      restarting: (id) => this.#restarting.has(id),
+      stop: async (id) => void (await this.stop(id)),
+      close: (id) => this.#close(id),
+      resume: (start) => this.#resumeLeft(start),
+      branch: async (repo) => deps.vcs.checkedOutBranch(await deps.repos.repoPath(repo)),
+      copilotHome: async () => copilotHome(await deps.env()),
+      now: () => new Date(),
       log: deps.log,
     });
     this.#supervisor = new SupervisorSessions({
@@ -1695,10 +1718,33 @@ export class Agents {
     return { before: await this.#repoSessionGuards.restore(session.repo, id, checkpoint) };
   }
 
-  /** Closes an ended session: it disappears from the list, and its files from the state directory. The session's task stays. */
-  dismiss(id: string): SessionList {
-    this.#close(id);
+  /**
+   * Closes an ended session: it disappears from the list, and its files from the state directory. The session's task
+   * stays; a repo or free session with a conversation is kept as closed recently, to be resumed (ADR-310).
+   */
+  async dismiss(id: string): Promise<SessionList> {
+    await this.#parking.close(id);
     return this.sessions();
+  }
+
+  /** The parked sessions and the sessions closed recently, newest first (ADR-310). */
+  parked(): ParkedSession[] {
+    return this.#parking.list();
+  }
+
+  /** Puts a repo or free session away with its name and handoff, to be resumed later by the user alone (ADR-310). */
+  park(id: string, title: string, handoff: string): Promise<ParkedSession> {
+    return this.#parking.park(id, title, handoff);
+  }
+
+  /** Starts a parked or recently closed session again under its id with its conversation (ADR-310). */
+  resumeParked(id: string): Promise<Session> {
+    return this.#parking.resume(id);
+  }
+
+  /** Removes a parked or recently closed session's entry (ADR-310). */
+  removeParked(id: string): ParkedSession[] {
+    return this.#parking.remove(id);
   }
 
   /** A session terminal: first the screen image, then live output, and `onClosed` when the session disappears. */

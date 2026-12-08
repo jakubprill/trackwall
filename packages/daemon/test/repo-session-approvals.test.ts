@@ -148,7 +148,7 @@ describe.skipIf(process.versions.bun === undefined)("a repo session without appr
     await agents.stop(started.id);
     expect(checkpointRefs(repo)).toContain(`refs/trackwall/checkpoints/${started.id}/start`);
 
-    agents.dismiss(started.id);
+    await agents.dismiss(started.id);
 
     const deadline = Date.now() + 10_000;
     while (checkpointRefs(repo) !== "" && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));

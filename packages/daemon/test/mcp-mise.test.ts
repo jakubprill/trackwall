@@ -403,7 +403,7 @@ describe.skipIf(process.versions.bun === undefined)("mise tasks from a Trackwall
         "mise_unavailable:",
       );
       await agents.stop(first.id);
-      agents.dismiss(first.id);
+      await agents.dismiss(first.id);
 
       const seen = await daemon.post(agentsApi.taskMiseConfig, { task: task.id });
       await daemon.post(agentsApi.trustTaskMiseConfig, { task: task.id, digest: seen.digest });

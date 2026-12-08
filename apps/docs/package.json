@@ -14,7 +14,7 @@
   "devDependencies": {
     "@trackwall/protocol": "workspace:*",
     "@types/bun": "1.4.4",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "medium-zoom": "1.1.0",
     "mermaid": "11.17.2",
     "playwright": "1.63.0",

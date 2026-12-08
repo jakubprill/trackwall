@@ -4,6 +4,7 @@ import { BoardRevision } from "./board.ts";
 import { CardWarmupProgress } from "./cards.ts";
 import { McpAuditRevision } from "./mcp-audit.ts";
 import { RunningMiseTask } from "./mise.ts";
+import { ParkedSession } from "./parked.ts";
 import { TaskOutcome } from "./task-outcomes.ts";
 import { FolderTerminal } from "./terminals.ts";
 import { RepoWatchState } from "./workspace.ts";
@@ -35,6 +36,8 @@ export const DaemonEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("task-outcomes.changed"), payload: z.array(TaskOutcome) }),
   /** The folder terminals, the same as `terminals/list` (ADR-185). */
   z.object({ type: z.literal("terminals.changed"), payload: z.array(FolderTerminal) }),
+  /** The parked sessions and the sessions closed recently, the same as `parked/list` (ADR-310). */
+  z.object({ type: z.literal("parked.changed"), payload: z.array(ParkedSession) }),
 ]);
 export type DaemonEvent = z.infer<typeof DaemonEvent>;
 export type DaemonEventType = DaemonEvent["type"];

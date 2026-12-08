@@ -22,6 +22,7 @@ const TOPICS: { [T in DaemonEventType]: (facade: Facade) => DaemonEventOf<T> } =
   "mcp.calls.changed": (facade) => ({ type: "mcp.calls.changed", payload: { revision: facade.mcpAudit.revision() } }),
   "task-outcomes.changed": (facade) => ({ type: "task-outcomes.changed", payload: facade.taskOutcomes() }),
   "terminals.changed": (facade) => ({ type: "terminals.changed", payload: facade.terminals.list() }),
+  "parked.changed": (facade) => ({ type: "parked.changed", payload: facade.agents.parked() }),
 };
 
 export interface EventListener {
