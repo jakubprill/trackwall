@@ -1144,7 +1144,7 @@ describe("a task without approvals with the real Copilot CLI (ADR-105)", () => {
 });
 
 describe("a repo session without approvals with the real Copilot CLI (ADR-308)", () => {
-  test("it runs a command without an approval request, Copilot CLI refuses git stash without asking, and once it has ended Restore checkpoint brings back a file it changed", async () => {
+  test("it runs a command without an approval request while Copilot CLI's footer still reads Manual Approval, Copilot CLI refuses git stash without asking, and once it has ended Restore checkpoint brings back a file it changed", async () => {
     const { agents } = daemon.facade;
     const repo = join(daemon.projects, "shop");
     const readme = readFileSync(join(repo, "README.md"), "utf8");
@@ -1155,7 +1155,12 @@ describe("a repo session without approvals with the real Copilot CLI (ADR-308)",
     );
     const started = await agents.start("shop", "change the README, then stash it", { approvals: "auto" });
     try {
+      const window = openWindow(started.id);
       await endOfTurn(started.id);
+      // Copilot CLI's footer names only `--allow-all` "Allow All", so with `--allow-all-tools` it reads as if it asked;
+      // the "No approvals" strip and the documentation say so (ADR-105 update of 2026-12-08).
+      await untilEmptyInputBox(started.id);
+      expect((await screenLines(window)).join("\n")).toContain("Interactive · Manual Approval");
 
       // `git stash -u` would have put the change away and the README back.
       expect(readFileSync(join(repo, "README.md"), "utf8")).not.toBe(readme);
