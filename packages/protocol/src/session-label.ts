@@ -128,7 +128,7 @@ function runningStateLabel(state: TaskStateChange, needsAttention: boolean, idle
 export const SUPERVISOR = "Supervisor";
 
 /** What the UI calls a session in the projects folder that is not the supervisor (ADR-100). */
-const FREE_SESSION = "Free session";
+export const FREE_SESSION = "Free session";
 
 /** Where a session works: its repo, or for a session in the projects folder the supervisor (ADR-58) or a free session (ADR-100). */
 export function sessionPlace(session: Pick<Session, "repo" | "supervisor">): string {

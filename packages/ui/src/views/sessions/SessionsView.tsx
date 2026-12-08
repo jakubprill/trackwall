@@ -1,5 +1,6 @@
 import {
   agentsApi,
+  type ParkedSession,
   type RunningMiseTask,
   type Session,
   type SessionList,
@@ -8,7 +9,7 @@ import {
   type TaskOutcome,
   type WorkspaceSettings,
 } from "@trackwall/protocol";
-import { Square, X } from "lucide-react";
+import { Archive, Square, X } from "lucide-react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { CopilotUsageMark } from "@/components/CopilotUsageMark";
 import { Loading } from "@/components/Loading";
@@ -21,6 +22,7 @@ import { post } from "@/lib/api";
 import type { Connection } from "@/lib/connection";
 import type { LiveFeed } from "@/lib/daemon-events";
 import { relativeTime } from "@/lib/format";
+import { parkedShelves, type SessionShelf } from "@/lib/parked-sessions";
 import { IS_MAC } from "@/lib/platform";
 import {
   entryId,
@@ -48,6 +50,9 @@ import { useWindowShortcuts } from "@/lib/use-window-shortcuts";
 import { cn } from "@/lib/utils";
 import { SessionJavaNavigationMark } from "./JavaNavigationMark.tsx";
 import { NewSessionPane } from "./NewSessionPane.tsx";
+import { ParkedListPanel, ShelfSwitch } from "./ParkedList.tsx";
+import { ParkedPanel } from "./ParkedPanel.tsx";
+import { ParkForm } from "./ParkForm.tsx";
 import { ProposalInbox } from "./ProposalInbox.tsx";
 import { SessionEditorButton } from "./SessionEditorButton.tsx";
 import { SessionEnvironment } from "./SessionEnvironment.tsx";
@@ -69,6 +74,7 @@ import { TaskPanel } from "./TaskPanel.tsx";
 export function SessionsView({
   conn,
   sessions,
+  parked,
   runningLive,
   selected,
   onSelect,
@@ -85,6 +91,8 @@ export function SessionsView({
 }: {
   conn: Connection;
   sessions: RemoteHandle<SessionList>;
+  /** The parked sessions and the ones closed recently (ADR-310), for the Parked side of the list. */
+  parked: RemoteHandle<ParkedSession[]>;
   /** Pushes of the running mise tasks, for the mise tasks a task's agent runs in its worktree. */
   runningLive: LiveFeed<RunningMiseTask[]> | undefined;
   selected: SessionSelection;
@@ -116,8 +124,12 @@ export function SessionsView({
   // The grid shows one group alone until you clear it, pick layout 1 or select an entry outside the group.
   const [pickedGroup, setPickedGroup] = useState<string | null>(null);
   const shownGroup = activeGroup(pickedGroup, groups, current);
+  // The Parked side of the list (ADR-310) and the parked session it shows; selecting an open entry goes back to Open.
+  const [shelf, setShelf] = useState<SessionShelf>("open");
+  const [parkedSelected, setParkedSelected] = useState<string>();
   const select = (selection: SessionSelection) => {
     if (pickedGroup !== null && groupOf(findEntry(entries, selection)) !== pickedGroup) setPickedGroup(null);
+    setShelf("open");
     onSelect(selection);
   };
   const changeLayout = (next: SessionLayout) => {
@@ -172,10 +184,26 @@ export function SessionsView({
     },
   );
 
+  const shelfSwitch = <ShelfSwitch shelf={shelf} open={entries.length} parked={parked.data?.length} onShelf={setShelf} />;
+  if (shelf === "parked")
+    return (
+      <ParkedSide
+        conn={conn}
+        parked={parked}
+        selected={parkedSelected}
+        onSelect={setParkedSelected}
+        shelfSwitch={shelfSwitch}
+        onResumed={(session) => {
+          parked.reload();
+          started({ kind: "session", id: session.id });
+        }}
+      />
+    );
   return (
     <div className="grid h-full min-h-0 grid-cols-[var(--spacing-sidebar)_1fr]">
       <SessionListPanel
         conn={conn}
+        shelfSwitch={shelfSwitch}
         sessions={sessions}
         rows={rows}
         groups={groups}
@@ -499,13 +527,15 @@ function SessionPanel({
   const stop = useAction(() => post(conn, agentsApi.stop, { session: session.id }), onChanged);
   const close = useSessionClose(conn, session, onClosed);
   const [changingModel, setChangingModel] = useState(false);
+  const [parking, setParking] = useState(false);
   const error = live ? stop.error : close.error;
   return (
     <>
       <header className="flex items-center gap-4 border-b px-4 py-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-3">
-            <span className="truncate text-sm font-medium">{sessionPlace(session)}</span>
+          {/* Wraps rather than slides under the buttons when the header is narrow. */}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
+            <span className="max-w-full truncate text-sm font-medium">{sessionPlace(session)}</span>
             <SessionJavaNavigationMark conn={conn} session={session} running={live} />
             <span className="text-muted-foreground text-xs">
               <SessionStateLabel session={session} />
@@ -524,6 +554,17 @@ function SessionPanel({
             title="Restart the session on another model"
           />
         )}
+        {/* An icon, so the header keeps room for the session's place and state on a small screen. */}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setParking(!parking)}
+          aria-expanded={parking}
+          aria-label="Park"
+          title="Park: put the session away for later, with a handoff"
+        >
+          <Archive />
+        </Button>
         {live ? (
           <Button variant="outline" size="sm" onClick={stop.run} disabled={stop.pending || session.run.kind === "stopping"}>
             <Square /> Stop
@@ -535,6 +576,7 @@ function SessionPanel({
         )}
       </header>
       <SessionEnvironment environment={session.environment} />
+      {parking && <ParkForm conn={conn} session={session} onParked={onClosed} onCancel={() => setParking(false)} />}
       {live && changingModel && (
         <SessionModelChange
           key={session.id}
@@ -550,5 +592,46 @@ function SessionPanel({
       <SessionNotices conn={conn} session={session} onChanged={onChanged} />
       <SessionScreen conn={conn} session={session} selected />
     </>
+  );
+}
+
+/** The Parked side of the Sessions view (ADR-310): the parked and recently closed sessions, and the one selected. */
+function ParkedSide({
+  conn,
+  parked,
+  selected,
+  onSelect,
+  shelfSwitch,
+  onResumed,
+}: {
+  conn: Connection;
+  parked: RemoteHandle<ParkedSession[]>;
+  selected: string | undefined;
+  onSelect: (session: string | undefined) => void;
+  shelfSwitch: ReactNode;
+  onResumed: (session: Session) => void;
+}) {
+  const list = parked.data ?? [];
+  const shelves = parkedShelves(list);
+  // Nothing picked: the top of the list as it shows, the parked sessions above the ones closed recently.
+  const current = list.find((e) => e.session === selected) ?? shelves.parked[0] ?? shelves.closed[0];
+  return (
+    <div className="grid h-full min-h-0 grid-cols-[var(--spacing-sidebar)_1fr]">
+      <ParkedListPanel shelfSwitch={shelfSwitch} parked={parked} selected={current?.session} onSelect={onSelect} onRetry={parked.reload} />
+      <section className="flex min-h-0 min-w-0 flex-col">
+        {current && (
+          <ParkedPanel
+            key={current.session}
+            conn={conn}
+            entry={current}
+            onResumed={onResumed}
+            onRemoved={() => {
+              onSelect(undefined);
+              parked.reload();
+            }}
+          />
+        )}
+      </section>
+    </div>
   );
 }

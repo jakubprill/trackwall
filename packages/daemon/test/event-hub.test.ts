@@ -25,7 +25,7 @@ function fakeFacade(state: {
   outcomes?: () => TaskOutcome[];
 }): Facade {
   return {
-    agents: { sessionsWithoutCycle: state.sessions },
+    agents: { sessionsWithoutCycle: state.sessions, parked: () => [] },
     mise: { running: state.running },
     repoWatch: { state: () => ({ startedAt: STARTED_AT, revision: state.revision?.() ?? 0 }) },
     cards: { warmupProgress: state.warmup ?? (() => IDLE_WARMUP) },
@@ -64,10 +64,11 @@ describe("the /ws event source", () => {
       { type: "mcp.calls.changed", payload: { revision: 0 } },
       { type: "task-outcomes.changed", payload: [] },
       { type: "terminals.changed", payload: [] },
+      { type: "parked.changed", payload: [] },
     ]);
 
     await tick();
-    expect(client.events).toHaveLength(8);
+    expect(client.events).toHaveLength(9);
 
     sessions = {
       ...EMPTY,
@@ -83,7 +84,7 @@ describe("the /ws event source", () => {
       ],
     };
     await tick();
-    expect(client.events.slice(8)).toEqual([{ type: "sessions.changed", payload: sessions }]);
+    expect(client.events.slice(9)).toEqual([{ type: "sessions.changed", payload: sessions }]);
     unsubscribe();
   });
 
@@ -94,7 +95,7 @@ describe("the /ws event source", () => {
     const unsubscribeFirst = hub.subscribe(first.listener);
     const unsubscribeSecond = hub.subscribe(second.listener);
     expect(second.events).toEqual(first.events);
-    expect(first.events).toHaveLength(8);
+    expect(first.events).toHaveLength(9);
     unsubscribeFirst();
     unsubscribeSecond();
   });
@@ -129,6 +130,7 @@ describe("the /ws event source", () => {
       { type: "mcp.calls.changed", payload: { revision: 0 } },
       { type: "task-outcomes.changed", payload: [] },
       { type: "terminals.changed", payload: [] },
+      { type: "parked.changed", payload: [] },
     ]);
     unsubscribe();
     unsubscribeLate();
@@ -170,7 +172,7 @@ describe("the /ws event source", () => {
     ];
     await tick();
 
-    expect(client.events.slice(8)).toEqual([
+    expect(client.events.slice(9)).toEqual([
       { type: "repos.changed", payload: { startedAt: STARTED_AT, revision: 1 } },
       { type: "cards.warmup.changed", payload: { running: true, done: 3, total: 10 } },
       { type: "board.changed", payload: { revision: 1 } },

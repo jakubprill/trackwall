@@ -37,7 +37,7 @@ import {
   sameTree,
 } from "./commit-range.ts";
 import { ConfigMemo } from "./config-memo.ts";
-import { checkGitProgram, type GitVersion, git, gitRead, gitVersion, readConfigFile } from "./git.ts";
+import { checkedOutBranch, checkGitProgram, type GitVersion, git, gitRead, gitVersion, readConfigFile } from "./git.ts";
 import { mainRemote, readConfig } from "./git-config.ts";
 import { lastFetch } from "./git-dir.ts";
 import { useGitProgram } from "./git-program.ts";
@@ -526,6 +526,11 @@ export class Vcs {
   async log(dir: string, limit: number): Promise<Commit[]> {
     const { stdout } = await git(dir, ["log", "-z", "--ignore-missing", `--max-count=${limit}`, LOG_FORMAT, "HEAD", "--"]);
     return parseLog(stdout.toString("utf8"));
+  }
+
+  /** The branch checked out in `dir` (ADR-310); `null` on a detached HEAD or when git cannot read it. */
+  checkedOutBranch(dir: string): Promise<string | null> {
+    return checkedOutBranch(dir);
   }
 
   /** The main remote's default branch as the last fetch left it (`origin/main`) and its commit; `null` when unknown (ADR-70). */

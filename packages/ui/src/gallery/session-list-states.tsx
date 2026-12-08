@@ -1,8 +1,9 @@
-import type { SessionList, TaskOutcome } from "@trackwall/protocol";
+import type { ParkedSession, SessionList, TaskOutcome } from "@trackwall/protocol";
 import { tasksReadyToClose } from "@/lib/ready-to-close";
 import { findEntry, type SessionSelection, sessionRows } from "@/lib/session-entries";
 import { listGroups } from "@/lib/session-groups";
 import { supervisorSummary } from "@/lib/supervisor";
+import { ParkedListPanel, ShelfSwitch } from "@/views/sessions/ParkedList";
 import { SessionListPanel } from "@/views/sessions/SessionListPanel";
 import type { GalleryState } from "./gallery-state.ts";
 import {
@@ -263,6 +264,61 @@ const failed: GalleryState = {
   render: () => <SessionListOf list={{ error: "The daemon did not answer: connection refused (127.0.0.1:47823)" }} />,
 };
 
+/** A parked or recently closed session for the Parked side, in `repo` (`null` for a free session) left `minutes` ago. */
+function parkedEntry(n: number, minutes: number, fields: Partial<ParkedSession> = {}): ParkedSession {
+  return {
+    session: sampleId(n),
+    kind: "parked",
+    repo: "orders-api",
+    title: "Checkout total jumps with a double coupon",
+    handoff: "Found it in the discount rules: the second coupon is applied to the discounted total. Next: a test for two coupons.",
+    at: minutesAgo(minutes),
+    branch: "main",
+    view: "terminal",
+    model: null,
+    conversationKept: true,
+    ...fields,
+  };
+}
+
+/** The Parked side of the list (ADR-310) with `entries`, `selected` picked. */
+function ParkedListOf({ entries, selected }: { entries: ParkedSession[]; selected?: number }) {
+  return (
+    <ParkedListPanel
+      shelfSwitch={<ShelfSwitch shelf="parked" open={5} parked={entries.length} onShelf={() => {}} />}
+      parked={{ data: entries }}
+      selected={selected === undefined ? undefined : sampleId(selected)}
+      onSelect={() => {}}
+      onRetry={() => {}}
+    />
+  );
+}
+
+/** Parked sessions, then the ones closed recently: a free one, one without a handoff, one whose conversation is gone, long texts. */
+const parked: GalleryState = {
+  name: "Parked and closed recently",
+  render: () => (
+    <ParkedListOf
+      selected={800}
+      entries={[
+        parkedEntry(800, 25),
+        parkedEntry(801, 60 * 26, { repo: null, title: "Ideas for the release notes", handoff: "" }),
+        parkedEntry(802, 60 * 50, { repo: LONG_REPO, title: LONG_TITLE, handoff: LONG_TITLE, branch: LONG_TITLE }),
+        parkedEntry(803, 90, { kind: "closed", title: "Invoice export: CSV columns", handoff: null }),
+        parkedEntry(804, 60 * 24 * 6, {
+          kind: "closed",
+          repo: "billing",
+          title: "Old spike: message queue lag",
+          handoff: null,
+          conversationKept: false,
+        }),
+      ]}
+    />
+  ),
+};
+
+const nothingParked: GalleryState = { name: "Nothing parked", render: () => <ParkedListOf entries={[]} /> };
+
 export const SESSION_LIST_STATES: readonly GalleryState[] = [
   sessionStates,
   taskStates,
@@ -274,4 +330,6 @@ export const SESSION_LIST_STATES: readonly GalleryState[] = [
   readyToClose,
   empty,
   failed,
+  parked,
+  nothingParked,
 ];

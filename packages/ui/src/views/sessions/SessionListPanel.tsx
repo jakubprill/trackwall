@@ -8,6 +8,7 @@ import {
   type TaskOutcome,
 } from "@trackwall/protocol";
 import { BellRing, Crown, Lightbulb, Plus } from "lucide-react";
+import type { ReactNode } from "react";
 import { CloseAllButton } from "@/components/CloseAllButton";
 import { CopilotUsageMark } from "@/components/CopilotUsageMark";
 import { ErrorWithRetry } from "@/components/ErrorWithRetry";
@@ -58,6 +59,7 @@ import { TaskLine } from "./TaskLine.tsx";
  */
 export function SessionListPanel({
   conn,
+  shelfSwitch,
   sessions,
   rows,
   groups,
@@ -72,6 +74,8 @@ export function SessionListPanel({
   closeAll,
 }: {
   conn: Connection;
+  /** The switch to the parked sessions (ADR-310), under the heading; none in the gallery. */
+  shelfSwitch?: ReactNode;
   sessions: Remote<SessionList> & { reload: () => void };
   /** The list rows, without a task the user has just ended (`useSessionTree`). */
   rows: readonly SessionRow[];
@@ -103,6 +107,7 @@ export function SessionListPanel({
           <Plus />
         </Button>
       </div>
+      {shelfSwitch}
       <ListedUsage sessions={list} />
       {next && (
         <div className="flex flex-col gap-2 px-4 pb-3">
