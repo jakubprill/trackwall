@@ -22,7 +22,7 @@ import { post } from "@/lib/api";
 import type { Connection } from "@/lib/connection";
 import type { LiveFeed } from "@/lib/daemon-events";
 import { relativeTime } from "@/lib/format";
-import { parkedShelves, type SessionShelf } from "@/lib/parked-sessions";
+import { openRows, parkedShelves, pausedTasks, type SessionShelf } from "@/lib/parked-sessions";
 import { IS_MAC } from "@/lib/platform";
 import {
   entryId,
@@ -116,7 +116,10 @@ export function SessionsView({
   onOpenGetStarted: () => void;
 }) {
   const list = sessions.data?.sessions ?? [];
-  const { tasks, rows } = tree;
+  const { tasks } = tree;
+  // A paused task waits on the Parked side (ADR-312), and shows here only while it is selected or has children.
+  const rows = openRows(tree.rows, selected);
+  const paused = pausedTasks(tasks);
   const entries = rows.map((r) => r.entry);
   const current = findEntry(entries, selected);
   const groups = listGroups(rows);
@@ -184,14 +187,23 @@ export function SessionsView({
     },
   );
 
-  const shelfSwitch = <ShelfSwitch shelf={shelf} open={entries.length} parked={parked.data?.length} onShelf={setShelf} />;
+  const shelfSwitch = (
+    <ShelfSwitch
+      shelf={shelf}
+      open={entries.length}
+      parked={parked.data === undefined ? undefined : parked.data.length + paused.length}
+      onShelf={setShelf}
+    />
+  );
   if (shelf === "parked")
     return (
       <ParkedSide
         conn={conn}
         parked={parked}
+        paused={paused}
         selected={parkedSelected}
         onSelect={setParkedSelected}
+        onSelectTask={(task) => select({ kind: "task", id: task })}
         shelfSwitch={shelfSwitch}
         onResumed={(session) => {
           parked.reload();
@@ -599,15 +611,19 @@ function SessionPanel({
 function ParkedSide({
   conn,
   parked,
+  paused,
   selected,
   onSelect,
+  onSelectTask,
   shelfSwitch,
   onResumed,
 }: {
   conn: Connection;
   parked: RemoteHandle<ParkedSession[]>;
+  paused: readonly Task[];
   selected: string | undefined;
   onSelect: (session: string | undefined) => void;
+  onSelectTask: (task: string) => void;
   shelfSwitch: ReactNode;
   onResumed: (session: Session) => void;
 }) {
@@ -617,7 +633,15 @@ function ParkedSide({
   const current = list.find((e) => e.session === selected) ?? shelves.parked[0] ?? shelves.closed[0];
   return (
     <div className="grid h-full min-h-0 grid-cols-[var(--spacing-sidebar)_1fr]">
-      <ParkedListPanel shelfSwitch={shelfSwitch} parked={parked} selected={current?.session} onSelect={onSelect} onRetry={parked.reload} />
+      <ParkedListPanel
+        shelfSwitch={shelfSwitch}
+        parked={parked}
+        paused={paused}
+        selected={current?.session}
+        onSelect={onSelect}
+        onSelectTask={onSelectTask}
+        onRetry={parked.reload}
+      />
       <section className="flex min-h-0 min-w-0 flex-col">
         {current && (
           <ParkedPanel
@@ -630,6 +654,9 @@ function ParkedSide({
               parked.reload();
             }}
           />
+        )}
+        {!current && paused.length > 0 && (
+          <p className="text-muted-foreground p-6 text-sm">Select a paused task to open it, read what it did and resume it.</p>
         )}
       </section>
     </div>
