@@ -983,6 +983,7 @@ export class Agents {
       refreshed: tasks.some((task) => this.#rounds.refreshedUntold(task)),
       ...this.#coordination.unread(session, tasks),
       trustNotice: this.#miseTrust.waiting(trustRecipientOf(session)),
+      ...this.#parking.unread(session.id),
     });
   }
 
@@ -1742,6 +1743,16 @@ export class Agents {
     return this.#parking.resume(id);
   }
 
+  /** Asks the running session's agent to write the handoff for Park (ADR-311). */
+  askHandoff(id: string): Session {
+    return this.#sessions.view(this.#parking.askHandoff(id));
+  }
+
+  /** The handoff the agent of session `caller` wrote with `write_park_handoff` (ADR-311), for the user's Park form. */
+  writeParkHandoff(caller: string | null, handoff: string): void {
+    this.#parking.writeParkHandoff(caller, handoff);
+  }
+
   /** Removes a parked or recently closed session's entry (ADR-310). */
   removeParked(id: string): ParkedSession[] {
     return this.#parking.remove(id);
@@ -1996,6 +2007,7 @@ export class Agents {
       onUserText: () => this.#coordination.userTyped({ id, task }),
       onPromptSent: () => {
         this.#miseTrust.promptSent(trustRecipientOf({ id, task }));
+        this.#parking.promptSent(id);
         for (const worked of this.#worksOn(task)) this.#rounds.promptSent(worked);
       },
       onTurnStart: () => {

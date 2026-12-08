@@ -1508,6 +1508,8 @@ describe("a proposer and its task with the real Copilot CLI (ADR-68)", () => {
         refreshed: false,
         updates: 1,
         trustNotice: false,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       });
       const messagesPrompt = readRequestPrompt({
         reviewComments: 0,
@@ -1520,6 +1522,8 @@ describe("a proposer and its task with the real Copilot CLI (ADR-68)", () => {
         refreshed: false,
         updates: 0,
         trustNotice: false,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       });
       const readUpdates = requests.findIndex((r) => r.lastUserText.endsWith(updatesPrompt ?? "-"));
       expect(requests[readUpdates + 1]?.toolResults.join("\n")).toContain('"kind":"turn_ended"');

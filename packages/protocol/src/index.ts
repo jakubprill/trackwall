@@ -26,6 +26,7 @@ export * from "./error-journal.ts";
 export * from "./events.ts";
 export * from "./evidence.ts";
 export * from "./graph.ts";
+export * from "./handoff-draft.ts";
 export * from "./http.ts";
 export * from "./impact-handoff.ts";
 export * from "./java-navigation.ts";

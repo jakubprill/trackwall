@@ -40,6 +40,8 @@ export class SessionParking {
   #copilotHome: string | undefined;
   /** The entries a Resume is starting, so a second Resume of one does not start it twice. */
   readonly #resuming = new Set<string>();
+  /** Sessions resumed onto another branch than they were parked on, whose agent has not been told yet (ADR-311). */
+  readonly #branchMoved = new Set<string>();
 
   constructor(deps: SessionParkingDeps) {
     this.#deps = deps;
@@ -101,12 +103,50 @@ export class SessionParking {
     try {
       if (!existsSync(conversationDir(await this.#readCopilotHome(), entry.start)))
         throw new DomainError("bad_request", "Copilot CLI no longer keeps this session's conversation; only its handoff is left");
+      // Before the start, which asks the resumed agent to read what waits for it.
+      if (await this.#branchMovedSince(entry)) this.#branchMoved.add(id);
       const started = await this.#deps.resume(entry.start);
       this.#deps.file.remove(id);
       return started;
+    } catch (err) {
+      this.#branchMoved.delete(id);
+      throw err;
     } finally {
       this.#resuming.delete(id);
     }
+  }
+
+  /**
+   * The user's "Ask the agent" in Park (ADR-311): the running session's agent is asked to write the handoff, now or once
+   * it waits for input, and the session's draft says so until it does.
+   */
+  askHandoff(id: string): AgentSession {
+    const session = this.#deps.sessions.get(id);
+    const refused = this.#notParkable(session) ?? (this.#deps.sessions.isRunning(session) ? undefined : "the session has ended");
+    if (refused !== undefined) throw new DomainError("bad_request", refused);
+    session.handoffDraft.ask(this.#deps.now());
+    session.askToRead();
+    return session;
+  }
+
+  /** The handoff the agent of session `caller` wrote (`write_park_handoff`), as a draft in its Park form. */
+  writeParkHandoff(caller: string | null, handoff: string): void {
+    const session = caller === null ? undefined : this.#deps.sessions.find(caller);
+    if (session === undefined || !this.#deps.sessions.isRunning(session))
+      throw new DomainError("bad_request", "only a running session in Trackwall writes a handoff; give it to the user in your answer");
+    const refused = this.#notParkable(session);
+    if (refused !== undefined) throw new DomainError("bad_request", refused);
+    session.handoffDraft.write(handoff, this.#deps.now());
+  }
+
+  /** What waits for the session's agent from parking: the handoff the user asked for, and a branch that moved. */
+  unread(id: string): { parkHandoff: boolean; parkedBranchMoved: boolean } {
+    return { parkHandoff: this.#deps.sessions.find(id)?.handoffDraft.asked === true, parkedBranchMoved: this.#branchMoved.has(id) };
+  }
+
+  /** The daemon's prompt went to the session's agent: the moved branch is told (the handoff waits for its tool). */
+  promptSent(id: string): void {
+    this.#branchMoved.delete(id);
   }
 
   /** Removes the entry; Copilot CLI keeps the conversation as before. */
@@ -139,6 +179,13 @@ export class SessionParking {
     const shown =
       title ?? parkedTitleOf({ repo: session.repo, supervisor: session.supervisor, windowTitle: session.view()?.windowTitle ?? null });
     return { kind, title: shown, handoff, at: this.#deps.now().toISOString(), branch, start };
+  }
+
+  /** Whether the repo has another branch checked out than when the session left the list; unknown counts as not. */
+  async #branchMovedSince({ branch, start }: ParkedEntry): Promise<boolean> {
+    if (start.repo === null) return false;
+    const now = await this.#deps.branch(start.repo).catch(() => undefined);
+    return now !== undefined && now !== branch;
   }
 
   #view({ kind, title, handoff, at, branch, start }: ParkedEntry): ParkedSession {

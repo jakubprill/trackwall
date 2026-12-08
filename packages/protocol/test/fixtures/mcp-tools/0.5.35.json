@@ -1,0 +1,244 @@
+{
+  "ask_proposer": {
+    "question": "required"
+  },
+  "ask_to_close_item": {
+    "item": "required",
+    "reason": "required"
+  },
+  "call_endpoint": {
+    "repo": "required",
+    "method": "optional",
+    "task": "optional",
+    "path": "required",
+    "headers": "optional",
+    "body": "optional",
+    "timeoutSeconds": "optional"
+  },
+  "copy_to_clipboard": {
+    "text": "required"
+  },
+  "create_item": {
+    "title": "required",
+    "body": "optional",
+    "parent": "optional",
+    "repos": "optional",
+    "link": "optional"
+  },
+  "find_endpoint": {
+    "query": "required",
+    "method": "optional"
+  },
+  "get_app_config": {
+    "repo": "required",
+    "task": "optional",
+    "profile": "optional",
+    "key": "optional"
+  },
+  "get_changed_endpoints": {
+    "task": "required"
+  },
+  "get_container_health": {},
+  "get_day_report": {},
+  "get_errors": {
+    "repo": "optional",
+    "task": "optional",
+    "miseTask": "optional",
+    "minLevel": "optional",
+    "contains": "optional",
+    "sinceSeq": "optional",
+    "limit": "optional"
+  },
+  "get_handoff": {},
+  "get_item": {
+    "item": "required"
+  },
+  "get_messages": {},
+  "get_repo": {
+    "repo": "required"
+  },
+  "get_repo_card": {
+    "repo": "required"
+  },
+  "get_review_comments": {},
+  "get_session": {
+    "session": "required",
+    "withPrompt": "optional"
+  },
+  "get_task_changes": {
+    "task": "required",
+    "paths": "optional",
+    "maxPatchBytes": "optional"
+  },
+  "get_test_results": {
+    "repo": "required",
+    "task": "optional",
+    "since": "optional"
+  },
+  "get_updates": {},
+  "list_items": {
+    "kind": "optional",
+    "parent": "optional",
+    "inbox": "optional",
+    "column": "optional",
+    "repo": "optional",
+    "query": "optional"
+  },
+  "list_knowledge": {
+    "repo": "optional",
+    "kind": "optional"
+  },
+  "list_repos": {
+    "tags": "optional"
+  },
+  "list_running_mise_tasks": {},
+  "list_services": {},
+  "list_sessions": {
+    "repo": "optional"
+  },
+  "propose_change": {
+    "title": "required",
+    "prompt": "required",
+    "parts": "required",
+    "model": "optional",
+    "approvals": "optional",
+    "item": "optional"
+  },
+  "propose_folder_action": {
+    "action": "required",
+    "repo": "required",
+    "reason": "required"
+  },
+  "propose_knowledge": {
+    "name": "required",
+    "kind": "required",
+    "repos": "required",
+    "text": "required",
+    "evidence": "required"
+  },
+  "propose_routine": {
+    "name": "required",
+    "title": "required",
+    "repo": "required",
+    "prompt": "required",
+    "model": "optional",
+    "approvals": "optional"
+  },
+  "propose_task": {
+    "repo": "required",
+    "title": "required",
+    "prompt": "required",
+    "model": "optional",
+    "approvals": "optional",
+    "item": "optional"
+  },
+  "report_result": {
+    "summary": "required",
+    "checkSteps": "optional",
+    "reproTest": "optional",
+    "readyToClose": "optional"
+  },
+  "resume_task": {
+    "task": "required"
+  },
+  "run_mise_task": {
+    "repo": "required",
+    "task": "optional",
+    "miseTask": "required",
+    "arguments": "optional"
+  },
+  "search_code": {
+    "pattern": "required",
+    "regex": "optional",
+    "ignoreCase": "optional",
+    "repos": "optional",
+    "tags": "optional",
+    "paths": "optional",
+    "output": "optional",
+    "context": "optional",
+    "limit": "optional"
+  },
+  "search_commits": {
+    "text": "optional",
+    "message": "optional",
+    "author": "optional",
+    "regex": "optional",
+    "ignoreCase": "optional",
+    "repos": "optional",
+    "tags": "optional",
+    "paths": "optional",
+    "since": "optional",
+    "limit": "optional"
+  },
+  "search_task_history": {
+    "text": "optional",
+    "repos": "optional",
+    "since": "optional",
+    "limit": "optional"
+  },
+  "send_message": {
+    "task": "required",
+    "text": "required"
+  },
+  "start_service": {
+    "repo": "required",
+    "task": "optional",
+    "lease": "optional",
+    "dependencies": "optional",
+    "timeoutSeconds": "optional"
+  },
+  "stop_mise_task": {
+    "repo": "required",
+    "task": "optional",
+    "miseTask": "required"
+  },
+  "stop_service": {
+    "repo": "required",
+    "task": "optional",
+    "dependencies": "optional"
+  },
+  "subgraph_for": {
+    "repo": "required",
+    "depth": "optional"
+  },
+  "tail": {
+    "repo": "required",
+    "task": "optional",
+    "miseTask": "required",
+    "sinceSeq": "optional",
+    "limit": "required",
+    "contains": "optional",
+    "minLevel": "optional"
+  },
+  "update_item": {
+    "item": "required",
+    "title": "optional",
+    "body": "optional",
+    "repos": "optional",
+    "link": "optional",
+    "column": "optional"
+  },
+  "verify_task": {
+    "repo": "required",
+    "task": "required",
+    "runId": "optional",
+    "timeoutSeconds": "optional"
+  },
+  "wait_for_mise_task": {
+    "repo": "required",
+    "task": "optional",
+    "miseTask": "required",
+    "timeoutSeconds": "optional"
+  },
+  "wait_for_session": {
+    "session": "optional",
+    "task": "optional",
+    "timeoutSeconds": "optional"
+  },
+  "who_calls": {
+    "repo": "required"
+  },
+  "write_park_handoff": {
+    "handoff": "required"
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ParkedSession, Repo } from "@trackwall/protocol";
-import { parkedPlace, parkedRepoChange, parkedShelves } from "../src/lib/parked-sessions.ts";
+import { parkedPlace, parkedRepoChange, parkedShelves, takesAgentHandoff } from "../src/lib/parked-sessions.ts";
 
 function parked(session: string, kind: ParkedSession["kind"], of: Partial<ParkedSession> = {}): ParkedSession {
   return {
@@ -52,7 +52,7 @@ describe("parked sessions in the Sessions view (ADR-310)", () => {
     const entry = parked("a", "parked", { branch: "main" });
 
     expect(parkedRepoChange(entry, [repoOn("release/2.4")])).toBe(
-      "shop is now on release/2.4; it was on main when the session left the list. The agent will see the files as they are now.",
+      "shop is now on release/2.4; it was on main when the session left the list. Trackwall tells the agent to look at the repo again when it resumes.",
     );
     expect(parkedRepoChange(entry, [])).toBe("shop is no longer in your projects folder, so the session cannot start there again.");
   });
@@ -63,5 +63,13 @@ describe("parked sessions in the Sessions view (ADR-310)", () => {
     expect(parkedRepoChange(entry, [repoOn("main")])).toBeUndefined();
     expect(parkedRepoChange(entry, undefined)).toBeUndefined();
     expect(parkedRepoChange({ repo: null, branch: null }, [])).toBeUndefined();
+  });
+
+  test("the agent's handoff fills the form while the user has written none of their own", () => {
+    expect(takesAgentHandoff("", undefined)).toBe(true);
+    expect(takesAgentHandoff("  ", undefined)).toBe(true);
+    expect(takesAgentHandoff("Found it in applyCoupon().", "Found it in applyCoupon().")).toBe(true);
+    expect(takesAgentHandoff("Found it in applyCoupon(). Also check the tax.", "Found it in applyCoupon().")).toBe(false);
+    expect(takesAgentHandoff("My own note", undefined)).toBe(false);
   });
 });

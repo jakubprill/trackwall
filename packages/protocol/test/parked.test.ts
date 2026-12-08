@@ -12,6 +12,12 @@ describe("the name of a parked session (ADR-310)", () => {
     expect(parkedTitleOf({ repo: "shop", supervisor: false, windowTitle: "GitHub Copilot" })).toBe("shop");
   });
 
+  test("leaves out the name Copilot CLI adds after the prompt in its title", () => {
+    expect(parkedTitleOf({ repo: "shop", supervisor: false, windowTitle: "Fix the coupon total - GitHub Copilot" })).toBe(
+      "Fix the coupon total",
+    );
+  });
+
   test("is cut to fit the Parked list", () => {
     expect(parkedTitleOf({ repo: "shop", supervisor: false, windowTitle: "x".repeat(500) }).length).toBeLessThanOrEqual(PARKED_TITLE_MAX);
   });

@@ -65,6 +65,7 @@ function view(id: string, taskId: string | null, state: TaskState | null, run: S
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,
@@ -661,6 +662,8 @@ describe("the prompt the daemon types for what waits", () => {
         refreshed: false,
         updates: 0,
         trustNotice: false,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       }),
     ).toBeUndefined();
     expect(
@@ -675,6 +678,8 @@ describe("the prompt the daemon types for what waits", () => {
         refreshed: false,
         updates: 0,
         trustNotice: false,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       }),
     ).toBe(
       "The user sent a review of your changes in Trackwall: call get_review_comments (the trackwall MCP server) and address every comment.",
@@ -691,6 +696,8 @@ describe("the prompt the daemon types for what waits", () => {
         refreshed: false,
         updates: 3,
         trustNotice: false,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       }),
     ).toBe(
       "The session that proposed your task, or the supervisor the user handed it to, sent you a message in Trackwall: call get_messages (the trackwall MCP server) and follow it as an update of your task. " +
@@ -711,6 +718,8 @@ describe("the prompt the daemon types for what waits", () => {
         refreshed: false,
         updates: 0,
         trustNotice: false,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       }),
     ).toBe(
       "The user sent a review of your changes in Trackwall: call get_review_comments (the trackwall MCP server) and address every comment. " +
@@ -731,6 +740,8 @@ describe("the prompt the daemon types for what waits", () => {
         refreshed: false,
         updates: 0,
         trustNotice: false,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       }),
     ).toBe(
       "The user asks you to fix the failed pipeline of your merge request: call get_review_comments (the trackwall MCP server) for the end of the failed jobs' logs. " +
@@ -751,6 +762,8 @@ describe("the prompt the daemon types for what waits", () => {
         refreshed: false,
         updates: 0,
         trustNotice: false,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       }),
     ).toBe(
       "The task that handed you your work has new commits in Trackwall: call get_handoff (the trackwall MCP server) and check whether they change what you build on.",
@@ -770,6 +783,8 @@ describe("the prompt the daemon types for what waits", () => {
         refreshed: false,
         updates: 0,
         trustNotice: true,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       }),
     ).toBe(
       "The user trusted the mise config that refused your last run_mise_task, verify_task or start_service in Trackwall: run it again if you still need it.",
@@ -789,6 +804,8 @@ describe("the prompt the daemon types for what waits", () => {
         refreshed: false,
         updates: 0,
         trustNotice: false,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       }),
     ).toBe(
       "The user undid your last round of changes in Trackwall: the worktree and the task branch are back where they were before that round, so check them with git status and git log before you go on, and do not redo the undone changes unless the user asks. " +
@@ -809,6 +826,8 @@ describe("the prompt the daemon types for what waits", () => {
         refreshed: true,
         updates: 0,
         trustNotice: false,
+        parkHandoff: false,
+        parkedBranchMoved: false,
       }),
     ).toBe(
       "The user merged the newest commits of your task's base branch into your task branch in Trackwall: files in the worktree may have changed, so check git log and read again the files you work on before you go on.",

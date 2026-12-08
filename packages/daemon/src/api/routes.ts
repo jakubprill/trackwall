@@ -280,6 +280,7 @@ export const postRoutes: ReadonlyMap<string, PostHandler> = new Map([
   route(parkedApi.list, (f) => f.agents.parked()),
   route(parkedApi.park, (f, b) => f.agents.park(b.session, b.title, b.handoff)),
   route(parkedApi.resume, (f, b) => f.agents.resumeParked(b.session)),
+  route(parkedApi.askHandoff, (f, b) => f.agents.askHandoff(b.session)),
   route(parkedApi.remove, (f, b) => f.agents.removeParked(b.session)),
   route(agentsApi.createTask, (f, b) => f.createTask(b)),
   route(agentsApi.createChange, (f, b) => f.agents.createChange(b)),

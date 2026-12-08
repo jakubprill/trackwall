@@ -31,5 +31,14 @@ export function parkedRepoChange(entry: Pick<ParkedSession, "repo" | "branch">, 
   if (repo.status.kind !== "ok" || repo.status.branch === entry.branch) return undefined;
   const now = repo.status.branch ?? "a detached HEAD";
   const then = entry.branch ?? "a detached HEAD";
-  return `${entry.repo} is now on ${now}; it was on ${then} when the session left the list. The agent will see the files as they are now.`;
+  return `${entry.repo} is now on ${now}; it was on ${then} when the session left the list. Trackwall tells the agent to look at the repo again when it resumes.`;
+}
+
+/**
+ * Whether the agent's handoff (ADR-311) goes into the Park form's handoff: while the user has written nothing of their
+ * own there, that is while it is empty or still holds the agent's previous handoff, so the user's own words are never
+ * replaced.
+ */
+export function takesAgentHandoff(current: string, lastFromAgent: string | undefined): boolean {
+  return current.trim() === "" || current === lastFromAgent;
 }

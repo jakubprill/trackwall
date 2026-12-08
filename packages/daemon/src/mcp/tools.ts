@@ -343,6 +343,10 @@ const runs: ToolRuns = {
     facade.agents.askToCopy(caller, text);
     return { waitsFor: "user_click" as const };
   },
+  writeParkHandoff: async (facade, { handoff }, { caller }) => {
+    facade.agents.writeParkHandoff(caller, handoff);
+    return { waitsFor: "user_park" as const };
+  },
   resumeTask: async (facade, { task }, { caller }) => {
     const resumed = await facade.agents.resumeTaskFor(caller, task);
     return { task: resumed.task, session: agentSession(resumed.session) };
@@ -431,6 +435,7 @@ export const TOOL_REGISTRATIONS: readonly ToolRegistration[] = [
   defineTool(mcpTools.sendMessage, runs.sendMessage),
   defineTool(mcpTools.askProposer, runs.askProposer),
   defineTool(mcpTools.copyToClipboard, runs.copyToClipboard),
+  defineTool(mcpTools.writeParkHandoff, runs.writeParkHandoff),
   defineTool(mcpTools.resumeTask, runs.resumeTask),
   defineTool(mcpTools.getMessages, runs.getMessages),
   defineTool(mcpTools.getHandoff, runs.getHandoff),
@@ -590,7 +595,7 @@ function miseTarget(facade: Facade, repo: string, task: string | undefined): Mis
  * A session without the last screen lines of an ended group and without its agent dialog, which is read from the screen:
  * one session's screen does not reach another (§8, ADR-36, ADR-66).
  */
-function agentSession({ run, dialog: _dialog, copyRequest: _copyRequest, ...session }: Session): AgentSession {
+function agentSession({ run, dialog: _dialog, copyRequest: _copyRequest, handoffDraft: _handoffDraft, ...session }: Session): AgentSession {
   if (run.kind !== "exited") return { ...session, run };
   const { lastLines: _, ...exited } = run;
   return { ...session, run: exited };
