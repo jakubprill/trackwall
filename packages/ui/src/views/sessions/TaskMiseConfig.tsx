@@ -4,7 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { post } from "@/lib/api";
 import type { Connection } from "@/lib/connection";
-import { changedSinceShown, shownMiseConfig } from "@/lib/mise-config-review";
+import { changedSinceShown, shownReview } from "@/lib/shown-review";
 import { useAction } from "@/lib/use-action";
 import type { TaskDetails } from "@/lib/use-task-details";
 import { CHANGE_LABEL, ChangedText } from "./ChangedText.tsx";
@@ -13,7 +13,7 @@ import { CHANGE_LABEL, ChangedText } from "./ChangedText.tsx";
  * The warning above a task's tabs when the agent changed the mise config of its worktree (ADR-59): Trackwall runs no
  * mise task there until the user trusts the config they read here. The panel keeps showing the version it first
  * showed, and a newer one only after the user asks for it, so the trust always names (by its digest) the text on
- * screen, not one that arrived with a poll a moment before the click (`shownMiseConfig`). A config Trackwall cannot
+ * screen, not one that arrived with a poll a moment before the click (`shownReview`). A config Trackwall cannot
  * check (a link out of the worktree, too many files) shows why; another failed check shows nothing, like the shared
  * files warning. The data comes from `useTaskDetails`.
  */
@@ -29,7 +29,7 @@ export function TaskMiseConfig({ conn, task, remote }: { conn: Connection; task:
   );
   const latest = remote.error ? undefined : remote.data;
   // Adjusting state during render, as React documents for state derived from props: no extra render with stale text.
-  const next = shownMiseConfig(shown, latest, trustedDigest);
+  const next = shownReview(shown, latest, trustedDigest);
   if (next !== shown) setShown(next);
   // The trust is shown as done only until the daemon reports the trusted config, so a later return to that version warns.
   if (trustedDigest !== undefined && latest?.changes.length === 0) setTrustedDigest(undefined);

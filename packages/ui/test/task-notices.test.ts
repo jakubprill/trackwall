@@ -6,6 +6,7 @@ const quiet: TaskNoticeInput = {
   task: { included: { files: [], problems: [] }, summary: null },
   messages: [],
   sharedWith: [],
+  runSettings: { guarded: true, matches: true, baselineKnown: true, changes: [], digest: "r0" },
   miseConfig: { neverTrusted: false, changes: [], digest: "d0" },
   verification: null,
   mergeRequest: false,
@@ -34,6 +35,31 @@ describe("taskNotices", () => {
     expect(taskNotices(quiet)).toEqual([]);
   });
 
+  test("changed hooks in the task's repo pause git there: the first warning, with a chip of its own on a grid tile", () => {
+    const hooks = (n: number) =>
+      [".git/hooks/pre-commit", ".git/hooks/pre-push"].slice(0, n).map((place) => ({
+        place,
+        change: "added" as const,
+        content: "#!/bin/sh\n",
+        acceptable: true,
+      }));
+    const paused = { guarded: true, matches: false, baselineKnown: true, changes: hooks(2), digest: "r1" };
+    const notices = taskNotices({
+      ...quiet,
+      sharedWith: [{ task: "t2", name: "Extend add()", files: 2, conflicts: 0 }],
+      runSettings: paused,
+    });
+    expect(notices.map((n) => [n.section, n.label, n.chip])).toEqual([
+      ["git-settings", "Git paused: 2 hooks changed", "Git paused"],
+      ["shared-files", "2 files also in “Extend add()”", undefined],
+    ]);
+    expect(taskNotices({ ...quiet, runSettings: { ...paused, changes: hooks(1) } })[0]?.label).toBe("Git paused: 1 hook changed");
+    const filter = { place: ".git/config filter.lfs.clean", change: "added" as const, content: "x", acceptable: false };
+    expect(taskNotices({ ...quiet, runSettings: { ...paused, changes: [filter, ...hooks(1)] } })[0]?.label).toBe(
+      "Git paused: git settings changed",
+    );
+  });
+
   test("warnings come first, then the other notices in the order of the panel's sections", () => {
     const notices = taskNotices({
       task: {
@@ -42,6 +68,7 @@ describe("taskNotices", () => {
       },
       messages: [{ readAt: "2026-10-27T06:01:00.000Z" }, { readAt: null }],
       sharedWith: [{ task: "t2", name: "Extend add()", files: 2, conflicts: 0 }],
+      runSettings: undefined,
       miseConfig: { neverTrusted: false, changes: [{ path: "mise.toml", change: "modified", content: "" }], digest: "d1" },
       verification: verification("failed"),
       mergeRequest: true,

@@ -11,20 +11,25 @@ import { CHANGE_LABEL, ChangedText } from "./ChangedText.tsx";
  * The git settings of a task's repo that make git run a program, changed since a task in the sandbox started (ADR-181
  * addendum): Trackwall runs no git in the repo until they are undone or the user accepts them here, ending its tasks
  * included. The acceptance names the version on screen by its digest, so a change made after the review is refused; a
- * change Trackwall cannot check cannot be accepted, and one whose text is not shown only after the user read it.
+ * change Trackwall cannot check cannot be accepted, and one whose text is not shown only after the user read it. Shown
+ * in the task's "Git paused" section (`TaskGitPaused`) and when ending a task finds git paused (`TaskRemoval`).
  */
 export function TaskRunSettings({
   conn,
   task,
   review,
+  changedAgain = false,
   onAccepted,
   onCancel,
 }: {
   conn: Connection;
   task: string;
   review: Review;
-  onAccepted: () => void;
-  onCancel: () => void;
+  /** The settings changed again since `review` was shown: accepting waits until the user shows the new version. */
+  changedAgain?: boolean;
+  onAccepted: (accepted: Review) => void;
+  /** Where the review interrupts something (ending the task), the way back to it. */
+  onCancel?: () => void;
 }) {
   const [readHidden, setReadHidden] = useState(false);
   const { canAccept, blocked, hidden } = runSettingsAcceptance(review, readHidden);
@@ -32,7 +37,7 @@ export function TaskRunSettings({
   return (
     <section aria-label="Changed git settings" className="flex flex-col gap-2">
       <p className="text-warning text-sm">
-        Trackwall runs no git in this repo: its git settings that make git run a program changed since a task in the sandbox started.
+        Trackwall paused git in this repo: its git settings that make git run a program changed since a task in the sandbox started.
         {!review.baselineKnown && " This task is from an older version, which did not note what they were, so here are all of them."}
       </p>
       {review.changes.map((c) => (
@@ -45,8 +50,8 @@ export function TaskRunSettings({
         />
       ))}
       <p className="text-muted-foreground text-xs">
-        A hook or a filter runs as you, outside the sandbox. If you did not make this change yourself (for example with npm install), cancel
-        and undo it in the repo.
+        A hook or a filter runs as you, outside the sandbox. If you did not expect this change, undo it instead: delete or restore these
+        files in the repo's .git folder, and git runs again by itself.
       </p>
       {blocked.length > 0 && (
         <p className="text-warning text-xs">
@@ -65,12 +70,14 @@ export function TaskRunSettings({
         </label>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" disabled={accept.pending || !canAccept} onClick={() => accept.run()}>
+        <Button variant="outline" size="sm" disabled={accept.pending || !canAccept || changedAgain} onClick={() => accept.run()}>
           Accept these settings
         </Button>
-        <Button variant="ghost" size="sm" disabled={accept.pending} onClick={onCancel}>
-          Cancel
-        </Button>
+        {onCancel && (
+          <Button variant="ghost" size="sm" disabled={accept.pending} onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
       </div>
       {accept.error && <p className="text-destructive text-sm whitespace-pre-wrap">{accept.error}</p>}
     </section>

@@ -196,9 +196,10 @@ describe.skipIf(process.versions.bun === undefined)("a repo session without appr
         `${readFileSync(join(repo, ".git", "config"), "utf8")}[core]\n\tfsmonitor = touch /tmp/ran\n`,
       );
 
-      await expect(agents.restoreCheckpoint(started.id)).rejects.toThrow(
-        `git in ${repo} is refused: the repo's git settings that make git run a program changed`,
-      );
+      const refused = agents.restoreCheckpoint(started.id);
+      await expect(refused).rejects.toThrow(`git in ${repo} is paused: the repo's git settings that make git run a program changed`);
+      // A repo session's guard has no review in the UI, so the way out it names is undoing the change or closing the session.
+      await expect(refused).rejects.toThrow(`Undo the change in the repo, or close the repo session ${started.id}, whose guard this is.`);
       expect(checkpointRefs(repo)).not.toContain("before-restore-");
     },
     SLOW_TEST_TIMEOUT_MS,
