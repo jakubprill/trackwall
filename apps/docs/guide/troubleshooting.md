@@ -84,6 +84,10 @@ On Windows, a task in the sandbox whose every git command fails with "Access den
 
 A session shows "Needs you: approval", but Trackwall shows no buttons: it could not read the question from the terminal, usually after a Copilot CLI update changed its screen. Answer in the terminal, and update Trackwall when it offers a new version. The doctor's "Copilot CLI" line warns when your Copilot CLI is older than the version Trackwall is tested with. See [Approvals](/features/approvals).
 
+## "No approvals" still says "Manual Approval"
+
+A session or task started with "No approvals" runs its commands without asking, but Copilot CLI's footer in its terminal still says "Interactive · Manual Approval". Copilot CLI says "Allow All" only when it also stops asking before files outside the folder and before URLs, which Trackwall keeps on, and "Interactive" is how the agent goes on after a turn, not whether it asks. The "No approvals" mark in Trackwall is the one to go by; see [Sessions](/features/sessions) and [Agent tasks](/features/tasks).
+
 ## The update does not download
 
 A proxy that signs you in with your Windows account or replaces certificates can stop the download. Update by hand as [Install](/guide/install#update) shows; your data in `~/.trackwall` stays.

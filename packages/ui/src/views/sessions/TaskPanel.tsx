@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import type { Connection } from "@/lib/connection";
 import type { LiveFeed } from "@/lib/daemon-events";
 import { relativeTime } from "@/lib/format";
+import { copilotFooterNote } from "@/lib/no-approvals";
 import { proposerLabel, type TaskTab, taskTabs } from "@/lib/session-entries";
 import { isLive } from "@/lib/session-state";
 import { failedCount } from "@/lib/task-tests";
@@ -339,7 +340,9 @@ function TaskMarks({ task }: { task: Task }) {
       {task.approvals === "auto" && (
         <span
           className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs"
-          title="Copilot CLI runs every tool without asking; deny rules still apply"
+          title={["Copilot CLI runs every tool without asking; deny rules still apply.", copilotFooterNote(task.view)]
+            .filter((part) => part !== null)
+            .join(" ")}
         >
           <ShieldOff className="size-3" aria-hidden />
           No approvals

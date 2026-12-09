@@ -15,7 +15,7 @@ const exited: Session["run"] = {
   lastLines: [],
 };
 
-function session(checkpoint: Session["checkpoint"], run: Session["run"]): Session {
+function session(checkpoint: Session["checkpoint"], run: Session["run"], view: Session["view"] = "terminal"): Session {
   return {
     id: "s1",
     repo: "shop",
@@ -30,7 +30,7 @@ function session(checkpoint: Session["checkpoint"], run: Session["run"]): Sessio
     task: null,
     dialog: null,
     environment: { variables: [], secrets: [], agentSecrets: [], profile: null, problem: null },
-    view: "terminal",
+    view,
     readRequest: null,
     copyRequest: null,
     handoffDraft: null,
@@ -44,11 +44,16 @@ function session(checkpoint: Session["checkpoint"], run: Session["run"]): Sessio
 }
 
 describe("the strip of a repo session without approvals (ADR-308)", () => {
-  test("while it runs, says when its checkpoint was taken and that it can be restored once the session has ended", () => {
+  test("while it runs in a terminal, says when its checkpoint was taken, that it can be restored once the session has ended, and why Copilot CLI's footer still says Manual Approval", () => {
     expect(checkpointNote(session(CHECKPOINT, running))).toEqual({
       kind: "running",
       detail: expect.stringMatching(/^Checkpoint of your working copy from \d\d:\d\d: restore it once the session has ended\.$/),
+      footer: 'Copilot CLI\'s footer still says "Manual Approval": it asks only before files outside this folder and before URLs.',
     });
+  });
+
+  test("in the conversation view, which has no Copilot CLI footer, says nothing about it", () => {
+    expect(checkpointNote(session(CHECKPOINT, running, "conversation"))).toMatchObject({ kind: "running", footer: null });
   });
 
   test("once the session has ended, offers to restore its checkpoint", () => {

@@ -36,6 +36,7 @@ export function CheckpointNotice({ conn, session }: { conn: Connection; session:
           </Button>
         )}
       </div>
+      {note.kind === "running" && note.footer !== null && <p className="text-muted-foreground">{note.footer}</p>}
       {confirming && (
         <div role="alertdialog" aria-label="Restore checkpoint" className="bg-card flex flex-col gap-2 rounded-md border p-3">
           <p className="text-sm">{RESTORE_CONSEQUENCE}</p>

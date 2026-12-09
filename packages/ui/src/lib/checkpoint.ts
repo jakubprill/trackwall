@@ -1,19 +1,23 @@
 import type { Session, SessionCheckpoint } from "@trackwall/protocol";
 import { clockTime } from "./format.ts";
+import { copilotFooterNote } from "./no-approvals.ts";
 import { isLive } from "./session-state.ts";
 
 /**
  * The strip of a repo session without approvals (ADR-308): while it runs it says the session runs without asking and
- * when its checkpoint was taken; once it has ended it offers to restore that checkpoint. `null` for every session that
- * asks for approvals.
+ * when its checkpoint was taken, and in a terminal why Copilot CLI's footer still says "Manual Approval"; once it has
+ * ended it offers to restore that checkpoint. `null` for every session that asks for approvals.
  */
-export type CheckpointNote = { kind: "running"; detail: string } | { kind: "ended"; detail: string; checkpoint: SessionCheckpoint };
+export type CheckpointNote =
+  | { kind: "running"; detail: string; footer: string | null }
+  | { kind: "ended"; detail: string; checkpoint: SessionCheckpoint };
 
 export function checkpointNote(session: Session): CheckpointNote | null {
   const { checkpoint } = session;
   if (checkpoint === null) return null;
   const taken = `Checkpoint of your working copy from ${clockTime(checkpoint.takenAt)}`;
-  if (isLive(session)) return { kind: "running", detail: `${taken}: restore it once the session has ended.` };
+  if (isLive(session))
+    return { kind: "running", detail: `${taken}: restore it once the session has ended.`, footer: copilotFooterNote(session.view) };
   return { kind: "ended", detail: `${taken}.`, checkpoint };
 }
 
