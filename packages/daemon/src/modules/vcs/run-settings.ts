@@ -126,7 +126,7 @@ function inCheckout(path: string): boolean {
  * The baselines of the listed sandboxed tasks. Process-wide, like the git program (`git-program.ts`), because `git()` is
  * a free function every part of `vcs` calls.
  */
-let baselines: readonly RunSettingsBaseline[] = [];
+let baselines: readonly SourcedBaseline[] = [];
 /** Each source's baselines: the sandboxed tasks', and the sandboxed repo sessions' (ADR-308). */
 const baselinesBySource = new Map<RunSettingsSource, readonly RunSettingsBaseline[]>();
 /** A repo root's git common directory as a comparison key: its `.git` is a folder the sandbox cannot replace. */
@@ -137,10 +137,13 @@ const matched = new Map<string, string>();
 /** Who keeps a list of baselines: the tasks module at every save of its list, and the repo sessions without approvals. */
 export type RunSettingsSource = "tasks" | "repo sessions";
 
+/** A baseline with who keeps it, since only a task's guard can be accepted in the UI. */
+type SourcedBaseline = RunSettingsBaseline & { source: RunSettingsSource };
+
 /** The baselines `source` now has, next to the other source's. */
 export function useRunSettingsBaselines(source: RunSettingsSource, own: readonly RunSettingsBaseline[]): void {
   baselinesBySource.set(source, own);
-  const next = [...baselinesBySource.values()].flat();
+  const next = [...baselinesBySource].flatMap(([from, list]) => list.map((b): SourcedBaseline => ({ ...b, source: from })));
   const same =
     next.length === baselines.length &&
     next.every((b, i) => b.worktree === baselines[i]?.worktree && b.repoDir === baselines[i]?.repoDir && b.digest === baselines[i]?.digest);
@@ -163,7 +166,7 @@ export async function assertRunSettings(dir: string, readConfig: ReadConfigFile)
   const dirKey = await pathKey(dir);
   const gitDir = dirs === null ? null : await pathKey(dirs.gitDir);
   const expected = new Set<string>();
-  const known: RunSettingsBaseline[] = [];
+  const known: SourcedBaseline[] = [];
   for (const b of baselines) {
     const repoCommon = await repoCommonDir(b.repoDir);
     if (repoCommon !== null && repoCommon === common) {
@@ -182,17 +185,23 @@ export async function assertRunSettings(dir: string, readConfig: ReadConfigFile)
 }
 
 /**
- * The refusal of git in `dir`: what changed against the guard closest to `now`, the tasks whose guards these are, the
- * two ways out, and how to keep a package install in a task from writing the shared hooks again.
+ * The refusal of git in `dir`, which reaches the agent through its MCP tools and the user through the view that failed:
+ * what changed against the guard closest to `now`, where in Trackwall the user reviews and accepts it (the "Git paused"
+ * notice of a task, which needs no ending of anything), that undoing it works too, and how to keep a package install in
+ * a task from writing the shared hooks again. A repo session's guard has no review in the UI: only undoing it, or closing
+ * the session, clears it.
  */
-function refusal(dir: string, now: RunSettings | null, known: readonly RunSettingsBaseline[]): string {
+function refusal(dir: string, now: RunSettings | null, known: readonly SourcedBaseline[]): string {
   const what = changedPlacesText(now, known, MAX_NAMED_CHANGES);
-  const tasks = [...new Set(known.map((b) => b.branch))].join(", ");
+  const ofSource = (source: RunSettingsSource) => [...new Set(known.filter((b) => b.source === source).map((b) => b.branch))];
+  const tasks = ofSource("tasks");
+  const sessions = ofSource("repo sessions");
   return [
-    `git in ${dir} is refused: the repo's git settings that make git run a program changed since a task in the sandbox started (${what}).`,
-    `Tasks in the sandbox in this repo: ${tasks}.`,
-    "Undo the change, or, for a hook or .git/info/attributes, read it and accept it in Trackwall under End task of one of those tasks.",
-    "A package install in a task (lefthook, simple-git-hooks) writes the hooks every worktree shares; to prevent it, add the repo's .git/hooks and .git/config to readonlyPaths in the sandbox settings of Copilot CLI.",
+    `git in ${dir} is paused: the repo's git settings that make git run a program changed since a task in the sandbox started (${what}).`,
+    tasks.length > 0
+      ? `The user reviews them in Trackwall: in Sessions, select the task ${tasks.join(" or ")} and open the yellow "Git paused" notice above its session, then accept them there or undo the change in the repo; nothing has to end.`
+      : `Undo the change in the repo, or close ${sessions.join(" and ")}, whose guard this is.`,
+    "A package install in a task (husky, lefthook, simple-git-hooks) writes the hooks every worktree shares; to prevent it, add the repo's .git/hooks and .git/config to readonlyPaths in the sandbox settings of Copilot CLI.",
   ].join(" ");
 }
 

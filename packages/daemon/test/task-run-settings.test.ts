@@ -310,6 +310,33 @@ describe.skipIf(process.versions.bun === undefined)(
     );
 
     test(
+      "a hook npm install writes while the task's session runs is reviewed and accepted without ending or stopping anything, and git runs again",
+      async () => {
+        daemon = await sandboxed("all");
+        const repoDir = join(daemon.projects, "shop");
+        const task = await daemon.post(agentsApi.createTask, { repo: "shop", prompt: "map the endpoints", approvals: "auto" });
+        const running = () => daemon?.facade.agents.sessions().sessions.filter((s) => s.task === task.id && s.run.kind === "running");
+        expect(running()).toHaveLength(1);
+        // What husky or lefthook does on `npm install` in the task: two hooks in the git directory every worktree shares.
+        writeFileSync(join(repoDir, ".git", "hooks", "pre-commit"), "#!/bin/sh\nnpx lint-staged\n");
+        writeFileSync(join(repoDir, ".git", "hooks", "pre-push"), "#!/bin/sh\nnpm test\n");
+        await expect(daemon.facade.agents.taskChanges(task.id)).rejects.toThrow("is paused");
+
+        const review = await daemon.post(agentsApi.taskRunSettings, { task: task.id });
+        expect(review.changes.map((c) => [c.place, c.acceptable])).toEqual([
+          [".git/hooks/pre-commit", true],
+          [".git/hooks/pre-push", true],
+        ]);
+        await daemon.post(agentsApi.acceptTaskRunSettings, { task: task.id, digest: review.digest });
+
+        expect((await daemon.post(agentsApi.taskRunSettings, { task: task.id })).matches).toBe(true);
+        expect(await daemon.facade.agents.taskChanges(task.id)).toBeDefined();
+        expect(running()).toHaveLength(1);
+      },
+      SLOW_TEST_TIMEOUT_MS,
+    );
+
+    test(
       "a task whose repo got a new hook after it started is refused its end with the hook named, and ends once the user accepts the run settings they reviewed",
       async () => {
         daemon = await sandboxed("all");
@@ -322,7 +349,11 @@ describe.skipIf(process.versions.bun === undefined)(
         const remove = { task: task.id, keepBranch: false, discardChanges: true };
         const refused = daemon.post(agentsApi.removeTask, remove);
         await expect(refused).rejects.toThrow("(added .git/hooks/pre-commit).");
-        await expect(refused).rejects.toThrow(`Tasks in the sandbox in this repo: ${task.branch}.`);
+        // The way out it names is the task's "Git paused" notice, which needs no ending, not "End task" (the agent repeats it to the user).
+        await expect(refused).rejects.toThrow(
+          `in Sessions, select the task ${task.branch} and open the yellow "Git paused" notice above its session, then accept them there or undo the change in the repo; nothing has to end.`,
+        );
+        await expect(refused).rejects.not.toThrow("End task");
         await expect(refused).rejects.toThrow("add the repo's .git/hooks and .git/config to readonlyPaths");
 
         const review = await daemon.post(agentsApi.taskRunSettings, { task: task.id });

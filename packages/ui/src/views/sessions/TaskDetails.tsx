@@ -1,5 +1,6 @@
 import type { Session, Task } from "@trackwall/protocol";
 import type { ReactNode } from "react";
+import { GitPaused } from "@/components/GitPaused";
 import type { Connection } from "@/lib/connection";
 import type { TaskSection } from "@/lib/task-notices";
 import { offersRetry } from "@/lib/task-retry";
@@ -20,7 +21,8 @@ import { TaskVerification } from "./TaskVerification.tsx";
 const SECTION_ATTRIBUTE = "data-task-section";
 
 /**
- * The sections above a task's terminal (ADR-91), the same in the task panel and in a grid tile's overlay: the files
+ * The sections above a task's terminal (ADR-91), the same in the task panel and in a grid tile's overlay: git paused in
+ * the task's repo by changed git settings, with their review (ADR-181 addendum), the files
  * copied into the worktree (ADR-61), the warnings about shared files (ADR-44) and a changed mise config (ADR-59), the
  * messages from the proposer (ADR-68), the summary (ADR-39), the verification (ADR-64) with the retry of a failed task on
  * a stronger model (ADR-233), the way to a merge request
@@ -44,6 +46,9 @@ export function TaskDetails({
 }) {
   return (
     <>
+      <Section id="git-settings" only={only}>
+        <GitPaused conn={conn} task={task.id} remote={details.runSettings} onAccepted={details.mergeRequest.reload} />
+      </Section>
       <Section id="included" only={only}>
         <TaskIncludedFiles included={task.included} />
       </Section>

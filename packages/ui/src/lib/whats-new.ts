@@ -38,6 +38,12 @@ export interface WhatsNewEntry {
  */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
+    id: "git-paused-notice",
+    title: "Git paused shows in the task",
+    text: "When an install in a task in the sandbox changes the repo's git hooks, the task and the repo's page in Repos show a yellow Git paused notice naming the task: open it to read the hooks and accept them, without ending the task or stopping its session.",
+    show: { place: { kind: "view", view: "sessions" } },
+  },
+  {
     id: "park-sessions",
     title: "Park a session and come back to it",
     text: "Park puts a session aside with a name and a handoff on where it stopped, which its agent can write for you; it leaves the list, does not come back after an update, and Resume in the Parked tab starts it again with its conversation. A session you close stays under Closed recently for 7 days.",
@@ -60,12 +66,6 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
     title: "A task without a prompt",
     text: "Leave the prompt empty and press Open empty task: the task gets its worktree, its agent waits for you, and your first message in its session becomes its prompt.",
     show: { place: { kind: "new-session" } },
-  },
-  {
-    id: "agents-ask-to-close-plan-items",
-    title: "Agents ask to close Plan items",
-    text: "An agent that finished an item's work asks you to close it instead of telling you to: Plan's icon counts them, and Asks to close in Plan lists them with Close and Keep open; every item an agent names is a link that opens it.",
-    show: { place: { kind: "view", view: "plan" } },
   },
   {
     id: "tips",
