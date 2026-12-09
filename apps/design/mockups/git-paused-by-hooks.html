@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Git paused by changed hooks</title>
+<link rel="stylesheet" href="../tokens.css">
+</head>
+<body>
+<style>
+/* Layout: before and after frames of the Sessions view, each a scaled-down app window in Trackwall's own dark HUD tokens. */
+:root {
+  --bg: var(--background);
+  --fg: var(--foreground);
+  --muted-fg: var(--muted-foreground);
+  --warning-bg: color-mix(in oklch, var(--warning) 12%, transparent);
+  --term: oklch(0.11 0.004 285);
+  --sans: var(--font-sans);
+  --mono: var(--font-mono);
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+h1 { font-size: 22px; margin: 0; text-wrap: balance; }
+h2 { font-size: 16px; margin: 0; }
+p { margin: 0; line-height: 1.5; max-width: 70ch; color: var(--muted-fg); }
+.intro { display: flex; flex-direction: column; gap: 8px; }
+.frame-block { display: flex; flex-direction: column; gap: 10px; }
+.frame-wrap { overflow-x: auto; }
+.window { width: 960px; height: 500px; border: 1px solid var(--border); border-radius: 6px; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; font-size: 12px; }
+.hud { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted-fg); }
+.layoutbar { display: flex; gap: 10px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--border); }
+.seg { display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+.seg span { padding: 1px 8px; font-family: var(--mono); color: var(--muted-fg); }
+.seg .on { background: var(--secondary); color: var(--primary); }
+.taskhead { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.taskhead b { font-weight: 600; }
+.dim { color: var(--muted-fg); }
+.btn { border: 1px solid var(--border); border-radius: 4px; padding: 3px 10px; color: var(--fg); background: transparent; font: inherit; }
+.spacer { flex: 1; }
+.strip { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--border); flex-wrap: nowrap; overflow: hidden; }
+.chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 2px 9px; background: var(--secondary); white-space: nowrap; border: 1px solid transparent; }
+.chip.warn { background: var(--warning-bg); color: var(--warning); border-color: color-mix(in oklch, var(--warning) 30%, transparent); }
+.chip.bad { color: var(--destructive); }
+.chip.ok { color: var(--success); }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.toggle { color: var(--primary); white-space: nowrap; }
+.details { max-height: 33%; overflow: hidden; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; }
+.sec { padding: 8px 12px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-start; }
+.sec.warnsec { background: var(--warning-bg); }
+.sec .txt { flex: 1; min-width: 0; line-height: 1.45; }
+.tabs { display: flex; gap: 16px; padding: 6px 12px 0; border-bottom: 1px solid var(--border); }
+.tabs span { padding-bottom: 5px; }
+.tabs .on { border-bottom: 2px solid var(--primary); }
+.term { flex: 1; background: var(--term); font-family: var(--mono); font-size: 11px; padding: 8px 10px; line-height: 1.5; color: oklch(0.85 0.01 230); overflow: hidden; position: relative; min-height: 0; }
+.grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 6px; padding: 6px; min-height: 0; }
+.tile { border: 1px solid var(--border); border-radius: 5px; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+.tile.sel { outline: 2px solid var(--primary); }
+.tile.attn { border-color: var(--warning); box-shadow: 0 0 6px var(--warning); }
+.tilehead { display: flex; align-items: center; gap: 6px; padding: 3px 6px; background: var(--overlay); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.num { font-family: var(--mono); font-size: 10px; background: var(--secondary); border-radius: 3px; padding: 0 4px; color: var(--muted-fg); }
+.badge { display: inline-flex; align-items: center; gap: 3px; border-radius: 999px; padding: 0 7px; font-size: 11px; background: var(--warning-bg); color: var(--warning); border: 1px solid color-mix(in oklch, var(--warning) 40%, transparent); }
+.badge.info { background: var(--secondary); color: var(--muted-fg); border-color: var(--border); }
+.overlay { position: absolute; left: 6px; right: 6px; top: 6px; background: var(--overlay); border: 1px solid var(--border); border-radius: 5px; box-shadow: 0 8px 24px oklch(0 0 0 / 50%); font-family: var(--sans); font-size: 12px; color: var(--fg); max-height: 70%; overflow: hidden; display: flex; flex-direction: column; }
+.overlay .sec:last-child { border-bottom: 0; }
+.banner { position: absolute; left: 6px; right: 6px; top: 6px; display: flex; align-items: center; gap: 8px; background: var(--overlay); border: 1px solid color-mix(in oklch, var(--warning) 50%, transparent); border-radius: 5px; padding: 5px 8px; font-family: var(--sans); font-size: 12px; color: var(--warning); box-shadow: 0 6px 18px oklch(0 0 0 / 45%); }
+.banner .btn { padding: 1px 8px; color: var(--fg); }
+.callouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.callouts div { border-left: 2px solid var(--border); padding-left: 10px; }
+.callouts b { display: block; margin-bottom: 2px; }
+ul { margin: 0; padding-left: 18px; color: var(--muted-fg); line-height: 1.6; max-width: 75ch; }
+</style>
+<style>
+.err { color: var(--destructive); }
+.code { font-family: var(--mono); font-size: 11px; background: var(--term); border: 1px solid var(--border); border-radius: 4px; padding: 6px 8px; white-space: pre; color: oklch(0.85 0.01 230); margin-top: 6px; }
+.btn.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.secbody { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.btnrow { display: flex; gap: 8px; }
+.window.tall { height: 620px; }
+</style>
+
+<main>
+  <section class="intro">
+    <h1>Git paused by changed hooks: a way out where it happens</h1>
+    <p>A package install in a task in the sandbox (husky, lefthook) writes <span style="font-family:var(--mono)">.git/hooks</span>. Trackwall then runs no git in the repo until the user accepts or undoes the change. Today the only place to accept it is behind End task, which the user has to press without knowing why.</p>
+  </section>
+
+  <section class="frame-block" id="before">
+    <h2>Before: nothing in the panel says git is paused</h2>
+    <div class="frame-wrap"><div class="window tall">
+      <div class="layoutbar"><span class="hud">Layout</span><span class="seg"><span class="on">1</span><span>2</span><span>4</span><span>Auto</span></span></div>
+      <div class="taskhead"><b>shop</b><span class="dim">⑂ trackwall/add-a-discount</span><span class="dim">● idle</span><span class="spacer"></span><button class="btn">Verify</button><button class="btn">VS Code</button><button class="btn">More ▾</button><button class="btn">Stop</button></div>
+      <div class="strip"><span class="chip">Summary · 2 min ago</span><span class="spacer"></span><span class="toggle">Details ▾</span></div>
+      <div class="tabs"><span class="on">Terminal</span><span class="dim">Changes</span><span class="dim">Rounds</span></div>
+      <div class="term">&gt; Add a discount to the cart<br>● $ npm install<br>&nbsp;&nbsp;added 412 packages · husky - Git hooks installed<br>● get_task_changes<br><span class="err">&nbsp;&nbsp;✗ git in …/shop is refused: the repo's git settings that make git run a program changed since a task in the sandbox<br>&nbsp;&nbsp;&nbsp;&nbsp;started (.git/hooks/pre-commit, .git/hooks/pre-push added). Tasks in the sandbox in this repo: trackwall/add-a-discount.<br>&nbsp;&nbsp;&nbsp;&nbsp;Undo the change, or, for a hook or .git/info/attributes, read it and accept it in Trackwall under End task of one of those tasks.</span><br><br>● The repo is refused because pre-commit and pre-push changed in the sandbox. Please end the task<br>&nbsp;&nbsp;and accept these files in Trackwall.<br>&gt; <span style="background:var(--fg)">&nbsp;</span></div>
+    </div></div>
+    <div class="callouts">
+      <div><b>No sign in the panel</b><p>The strip shows nothing. Changes, Verify and rounds fail with the same long error.</p></div>
+      <div><b>The way out is hidden</b><p>The review appears only after pressing End task and then “Keep branch, remove worktree”, and End task is there only once the session is stopped.</p></div>
+      <div><b>The agent can only repeat it</b><p>It tells the user to end the task, which is not what they want.</p></div>
+    </div>
+  </section>
+
+  <section class="frame-block" id="after-folded">
+    <h2>After: a yellow notice first in the strip, in every layout</h2>
+    <div class="frame-wrap"><div class="window tall">
+      <div class="layoutbar"><span class="hud">Layout</span><span class="seg"><span class="on">1</span><span>2</span><span>4</span><span>Auto</span></span></div>
+      <div class="taskhead"><b>shop</b><span class="dim">⑂ trackwall/add-a-discount</span><span class="dim">● idle</span><span class="spacer"></span><button class="btn">Verify</button><button class="btn">VS Code</button><button class="btn">More ▾</button><button class="btn">Stop</button></div>
+      <div class="strip"><span class="chip warn">⚠ Git paused: 2 hooks changed</span><span class="chip">Summary · 2 min ago</span><span class="spacer"></span><span class="toggle">Details ▾</span></div>
+      <div class="tabs"><span class="on">Terminal</span><span class="dim">Changes</span><span class="dim">Rounds</span></div>
+      <div class="term">&gt; Add a discount to the cart<br>● $ npm install<br>&nbsp;&nbsp;added 412 packages · husky - Git hooks installed<br>● get_task_changes<br><span class="err">&nbsp;&nbsp;✗ git in …/shop is paused: the repo's git settings that make git run a program changed since a task in the sandbox<br>&nbsp;&nbsp;&nbsp;&nbsp;started (.git/hooks/pre-commit, .git/hooks/pre-push added). Ask the user to review them in Trackwall: Sessions, the task<br>&nbsp;&nbsp;&nbsp;&nbsp;trackwall/add-a-discount, the yellow “Git paused” notice above its session. Nothing needs to end.</span><br><br>● Trackwall paused git because npm install added two hooks. Please open the yellow “Git paused” notice<br>&nbsp;&nbsp;above this session and accept or undo them.<br>&gt; <span style="background:var(--fg)">&nbsp;</span></div>
+    </div></div>
+    <div class="callouts">
+      <div><b>Shows by itself</b><p>Checked every few seconds for a task in the sandbox, like the mise config. A grid tile gets the chip “Git paused”.</p></div>
+      <div><b>One click to the review</b><p>The chip opens the details at the new section. The session keeps running; nothing ends.</p></div>
+      <div><b>The agent points to it</b><p>The refusal names the task and the notice, not End task.</p></div>
+    </div>
+  </section>
+
+  <section class="frame-block" id="after-open">
+    <h2>After: the section with what changed, Accept and how to undo</h2>
+    <div class="frame-wrap"><div class="window tall">
+      <div class="layoutbar"><span class="hud">Layout</span><span class="seg"><span class="on">1</span><span>2</span><span>4</span><span>Auto</span></span></div>
+      <div class="taskhead"><b>shop</b><span class="dim">⑂ trackwall/add-a-discount</span><span class="dim">● idle</span><span class="spacer"></span><button class="btn">Verify</button><button class="btn">VS Code</button><button class="btn">More ▾</button><button class="btn">Stop</button></div>
+      <div class="strip"><span class="chip warn">⚠ Git paused: 2 hooks changed</span><span class="chip">Summary · 2 min ago</span><span class="spacer"></span><span class="toggle">Details ▴</span></div>
+      <div class="details" style="max-height:none">
+        <div class="sec warnsec"><span>⚠</span><div class="secbody">
+          <span class="txt" style="color:var(--fg)">Trackwall paused git in <b>shop</b>: git settings that make git run a program changed since a task in the sandbox started.</span>
+          <span class="txt">Added <span style="font-family:var(--mono)">.git/hooks/pre-commit</span></span>
+          <div class="code">#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+npx lint-staged</div>
+          <span class="txt">Added <span style="font-family:var(--mono)">.git/hooks/pre-push</span> <span class="toggle">Show</span></span>
+          <span class="txt dim" style="font-size:11px">A hook runs as you, outside the sandbox. If you did not expect it, undo it instead: delete or restore these files in the repo's .git/hooks, and git runs again by itself.</span>
+          <div class="btnrow"><button class="btn primary">Accept these settings</button></div>
+        </div></div>
+      </div>
+      <div class="tabs"><span class="on">Terminal</span><span class="dim">Changes</span><span class="dim">Rounds</span></div>
+      <div class="term">&gt; Add a discount to the cart<br>● $ npm install</div>
+    </div></div>
+    <div class="callouts">
+      <div><b>Same review as today</b><p>The same check as behind End task: what you accept is what you saw; a filter or an include still cannot be accepted, only undone.</p></div>
+      <div><b>After Accept</b><p>The notice goes away and git runs again in every task of the repo.</p></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

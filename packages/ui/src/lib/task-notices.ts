@@ -6,6 +6,7 @@ import {
   type Task,
   type TaskMessage,
   type TaskMiseConfig,
+  type TaskRunSettings,
   type Verification,
 } from "@trackwall/protocol";
 import { mergeRequestStatus } from "./merge-request.ts";
@@ -19,6 +20,7 @@ import { verificationOutdatedLabel } from "./verification.ts";
 
 /** The task panel's sections above its terminal; a notice names the one it opens. */
 export type TaskSection =
+  | "git-settings"
   | "included"
   | "shared-files"
   | "mise-config"
@@ -39,8 +41,8 @@ export interface TaskNotice {
   tone: TaskNoticeTone;
   label: string;
   /**
-   * The text of a chip of its own in a grid tile's header, for what matters at a glance there: the mise config, whose
-   * tasks stop until the user trusts it, a running, passed or failed verification, and the merge request with its
+   * The text of a chip of its own in a grid tile's header, for what matters at a glance there: the repo's git settings,
+   * with which no git runs there until the user accepts or undoes them, the mise config, whose tasks stop until the user trusts it, a running, passed or failed verification, and the merge request with its
    * pipeline (ADR-154). The rest counts on the badge.
    */
   chip?: string;
@@ -51,6 +53,11 @@ export interface TaskNoticeInput {
   messages: readonly Pick<TaskMessage, "readAt">[];
   /** The other tasks that change the same files, with their names, and how many of the files a merge of the two would conflict in (ADR-230). */
   sharedWith: readonly { task: string; name: string; files: number; conflicts: number }[];
+  /**
+   * The run settings of the task's repo against those its sandboxed tasks keep (ADR-181 addendum), `undefined` while not
+   * checked: while they differ, Trackwall runs no git in the repo.
+   */
+  runSettings: TaskRunSettings | undefined;
   /** The mise config as the panel shows it: `unavailable` when mise cannot run in the worktree at all. */
   miseConfig: TaskMiseConfig | "unavailable" | undefined;
   verification: Verification | null;
@@ -64,6 +71,7 @@ export interface TaskNoticeInput {
 
 export function taskNotices(input: TaskNoticeInput): TaskNotice[] {
   const notices = [
+    ...runSettingsNotices(input.runSettings),
     ...includedNotices(input.task.included),
     ...input.sharedWith.map(sharedFilesNotice),
     ...miseConfigNotices(input.miseConfig),
@@ -112,6 +120,25 @@ function includedNotices({ files, problems }: Task["included"]): TaskNotice[] {
       label: countLabel(files.length, { one: "included file", other: "included files" }),
     });
   return notices;
+}
+
+/**
+ * Git paused in the task's repo by changed run settings: the first warning, since no change, review or merge request
+ * works until the user accepts or undoes them. It says hooks when only hooks changed, which a package install writes.
+ */
+function runSettingsNotices(review: TaskRunSettings | undefined): TaskNotice[] {
+  if (!review || review.matches) return [];
+  const hooks = review.changes.every((c) => c.place.startsWith(".git/hooks/"));
+  const what = hooks ? countLabel(review.changes.length, { one: "hook", other: "hooks" }) : "git settings";
+  return [
+    {
+      section: "git-settings",
+      key: `git-settings:${review.digest}`,
+      tone: "warning",
+      label: `Git paused: ${what} changed`,
+      chip: "Git paused",
+    },
+  ];
 }
 
 function miseConfigNotices(config: TaskNoticeInput["miseConfig"]): TaskNotice[] {

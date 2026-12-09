@@ -245,6 +245,8 @@ export interface AgentsDeps {
   procs: AgentsProcs;
   /** The daemon runs in a container (`FacadeOptions.inContainer`), where the sandbox is off by default unless it can run (ADR-219). */
   inContainer: boolean;
+  /** Only for tests, like `FacadeOptions.sandboxHost`; this system as it is (`daemonSandboxHost`) without it. */
+  sandboxHost?: SandboxHost;
   /** Closes the user's folder terminal in a task's worktree before the task ends (`terminals`, ADR-185). */
   closeFolderTerminal: (task: string) => Promise<void>;
   /** Stops a task's reproduction check and removes its copy before the task ends (`reproduction`, ADR-227). */
@@ -360,7 +362,7 @@ export class Agents {
 
   constructor(deps: AgentsDeps) {
     this.#deps = deps;
-    this.#sandboxHost = daemonSandboxHost(deps.inContainer);
+    this.#sandboxHost = deps.sandboxHost ?? daemonSandboxHost(deps.inContainer);
     this.#repoSessionGuards = new RepoSessionGuards({
       vcs: deps.vcs,
       repoPath: (repo) => deps.repos.repoPath(repo),

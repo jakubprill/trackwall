@@ -55,6 +55,8 @@ export interface SessionApiOptions {
   proxyPort?: number;
   /** `true` for a daemon in a container (`FacadeOptions.inContainer`); `false` by default. */
   inContainer?: boolean;
+  /** Where the daemon runs for Copilot CLI's sandbox (`FacadeOptions.sandboxHost`); this system as it is by default. */
+  sandboxHost?: FacadeOptions["sandboxHost"];
   /** The folder the state directory and projects folder are made in; the system's temporary folder by default. */
   dirsParent?: string;
 }
@@ -83,6 +85,7 @@ export async function startSessionApi(token: string, options: SessionApiOptions 
   const openers = desktopOpeners(desktop, { openUrl: options.openUrl ?? (() => {}), openFolder: () => {} });
   const facade = createFacade({
     inContainer: options.inContainer ?? false,
+    sandboxHost: options.sandboxHost,
     home,
     homeFrom: "flag",
     openUrl: openers.openUrl,
