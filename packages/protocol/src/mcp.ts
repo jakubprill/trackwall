@@ -70,6 +70,7 @@ import {
   TaskChangedEndpoints,
   WhoCallsResult,
 } from "./graph.ts";
+import { HandoffText, PARKED_HANDOFF_MAX } from "./handoff-draft.ts";
 import { HttpMethod } from "./http.ts";
 import { LOG_BUFFER_RECORDS, LOG_ERRORS_MAX, LOG_TAIL_MAX, LogErrorLevel, LogErrors, LogLevel, LogTail, LogTextFilter } from "./logs.ts";
 import {
@@ -192,9 +193,9 @@ const [RunningSession, StoppingSession, ExitedSession] = RunState.options;
  * are masked only with secret values from the process environment (§4.2), and an agent also prints in the terminal what
  * it read from files or got in its prompt, so one session's screen does not reach another (§8, ADR-36). For the same
  * reason without the agent dialog (ADR-66): it is read from the screen and holds the command or the lines of a file,
- * and without the copy request (ADR-180), whose text is the user's.
+ * and without the copy request (ADR-180) and the park handoff draft (ADR-311), whose texts are the user's.
  */
-export const AgentSession = Session.omit({ dialog: true, copyRequest: true }).extend({
+export const AgentSession = Session.omit({ dialog: true, copyRequest: true, handoffDraft: true }).extend({
   run: z.discriminatedUnion("kind", [RunningSession, StoppingSession, ExitedSession.omit({ lastLines: true })]),
 });
 export type AgentSession = z.infer<typeof AgentSession>;
@@ -274,6 +275,8 @@ export type SendMessageResult = z.infer<typeof SendMessageResult>;
 /** A copy request waits in the session's panel (ADR-180); the clipboard changes only when the user clicks Copy there. */
 export const CopyToClipboardResult = z.object({ waitsFor: z.literal("user_click") });
 export type CopyToClipboardResult = z.infer<typeof CopyToClipboardResult>;
+export const WriteParkHandoffResult = z.object({ waitsFor: z.literal("user_park") });
+export type WriteParkHandoffResult = z.infer<typeof WriteParkHandoffResult>;
 
 export const AskProposerResult = z.object({ delivery: PromptDelivery });
 export type AskProposerResult = z.infer<typeof AskProposerResult>;
@@ -417,6 +420,7 @@ const GET_REVIEW_COMMENTS = "get_review_comments";
 const SEND_MESSAGE = "send_message";
 const ASK_PROPOSER = "ask_proposer";
 const COPY_TO_CLIPBOARD = "copy_to_clipboard";
+const WRITE_PARK_HANDOFF = "write_park_handoff";
 const RESUME_TASK = "resume_task";
 const GET_MESSAGES = "get_messages";
 const GET_UPDATES = "get_updates";
@@ -1210,6 +1214,22 @@ export const mcpTools = {
       "and tabs but no other control characters.",
     args: z.object({ text: CopyText.describe(`the exact text to copy, up to ${COPY_TEXT_MAX} characters`) }).strict(),
     result: CopyToClipboardResult,
+  },
+  writeParkHandoff: {
+    name: WRITE_PARK_HANDOFF,
+    readOnly: false,
+    destructive: false,
+    // The handoff is the user's work notes: it stays out of the audit like a message.
+    auditArgs: [] as const,
+    description:
+      "Write the handoff for this session when Trackwall asks you to: the user is putting the session aside (Park) to " +
+      "come back to it later, maybe after days. In a few lines say what you found, the next step, and what is left " +
+      "uncommitted or unfinished, so that the user, or you after a resume, can go on from it. Trackwall shows it in the " +
+      "session's Park form for the user to change and park with; nothing else happens. Then end your turn. Only for a " +
+      `repo or free session in Trackwall, not a task or the supervisor. Up to ${PARKED_HANDOFF_MAX} characters, line breaks ` +
+      "and tabs but no other control characters.",
+    args: z.object({ handoff: HandoffText.describe(`the handoff, up to ${PARKED_HANDOFF_MAX} characters`) }).strict(),
+    result: WriteParkHandoffResult,
   },
   resumeTask: {
     name: RESUME_TASK,

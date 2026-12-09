@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { RunState, Session } from "@trackwall/protocol";
 import type { AgentSession } from "../src/modules/agents/agent-session.ts";
 import { CopyRequestSlot } from "../src/modules/agents/copy-request.ts";
+import { HandoffDraftSlot } from "../src/modules/agents/handoff-draft.ts";
 import { LastSupervisorFile } from "../src/modules/agents/last-supervisor.ts";
 import { ListedSessions } from "../src/modules/agents/listed-sessions.ts";
 import { ResumableSessions } from "../src/modules/agents/resumable-sessions.ts";
@@ -34,6 +35,7 @@ function fakeSession(
     hasConversation: true,
     conversation: id,
     copyRequest: new CopyRequestSlot(),
+    handoffDraft: new HandoffDraftSlot(),
     disposed: false,
     tick: () => run.kind === "running",
     view: () => ({ id, run }) as Session,

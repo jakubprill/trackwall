@@ -32,6 +32,7 @@ function session(state: TaskState | null, run: Session["run"] = running): Sessio
     view: "conversation",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,

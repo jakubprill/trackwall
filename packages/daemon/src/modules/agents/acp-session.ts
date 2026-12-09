@@ -39,6 +39,7 @@ import { type CopilotHookOutput, situationOutput } from "./copilot-hook-output.t
 import type { CopilotHookRecord } from "./copilot-hook-record.ts";
 import type { CopilotUsageLog } from "./copilot-usage-log.ts";
 import { CopyRequestSlot } from "./copy-request.ts";
+import { HandoffDraftSlot } from "./handoff-draft.ts";
 import type { SessionEvent } from "./live-session.ts";
 import { ReadRequestClock } from "./read-request.ts";
 import { SessionAttention } from "./session-attention.ts";
@@ -192,6 +193,7 @@ export class AcpSession implements AgentSession {
   #finished = false;
   readonly #readRequest = new ReadRequestClock();
   readonly copyRequest = new CopyRequestSlot();
+  readonly handoffDraft = new HandoffDraftSlot();
 
   constructor(o: AcpSessionOptions) {
     this.id = o.id;
@@ -472,6 +474,7 @@ export class AcpSession implements AgentSession {
       view: "conversation",
       readRequest: running ? this.#readRequestView() : null,
       copyRequest: running ? this.copyRequest.request : null,
+      handoffDraft: running ? this.handoffDraft.draft : null,
       usage: this.#o.usage.current(),
       model: this.model,
       modelInUse: this.#o.usage.modelInUse(),

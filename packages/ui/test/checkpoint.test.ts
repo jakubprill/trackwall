@@ -33,6 +33,7 @@ function session(checkpoint: Session["checkpoint"], run: Session["run"]): Sessio
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,

@@ -125,6 +125,7 @@ describe("the Java navigation mark of a running session (ADR-175)", () => {
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,

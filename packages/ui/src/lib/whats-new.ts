@@ -46,7 +46,7 @@ export const WHATS_NEW: readonly WhatsNewEntry[] = [
   {
     id: "park-sessions",
     title: "Park a session and come back to it",
-    text: "Park puts a session aside with a name and a handoff on where it stopped; it leaves the list, does not come back after an update, and Resume in the Parked tab starts it again with its conversation. A session you close stays under Closed recently for 7 days.",
+    text: "Park puts a session aside with a name and a handoff on where it stopped, which its agent can write for you; it leaves the list, does not come back after an update, and Resume in the Parked tab starts it again with its conversation. A session you close stays under Closed recently for 7 days.",
     show: { place: { kind: "view", view: "sessions" } },
   },
   {

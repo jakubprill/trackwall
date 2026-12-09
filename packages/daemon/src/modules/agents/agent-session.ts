@@ -6,6 +6,7 @@ export type SessionRunView = Omit<Session, "checkpoint">;
 import type { CopilotHookOutput } from "./copilot-hook-output.ts";
 import type { CopilotHookRecord } from "./copilot-hook-record.ts";
 import type { CopyRequestSlot } from "./copy-request.ts";
+import type { HandoffDraftSlot } from "./handoff-draft.ts";
 
 /**
  * What `Agents` needs of a session in either view (§4.4): `LiveSession` in a terminal (ADR-26) and `AcpSession` in the
@@ -24,6 +25,8 @@ export interface AgentSession {
   readonly conversation: string | undefined;
   /** What the agent asked to copy (ADR-180); the view shows it while the session runs. */
   readonly copyRequest: CopyRequestSlot;
+  /** The handoff the user asked the agent to write for Park (ADR-311); the view shows it while the session runs. */
+  readonly handoffDraft: HandoffDraftSlot;
   /** Reads what the session did since the last call; returns whether it is alive. */
   tick(): boolean;
   view(): SessionRunView | undefined;

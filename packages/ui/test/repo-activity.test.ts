@@ -22,6 +22,7 @@ function session(id: string, repo: string, state: TaskState, more: Partial<Sessi
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,

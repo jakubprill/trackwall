@@ -477,6 +477,10 @@ _Avoid_: frozen (that is a hint of a stuck session), suspended, parked (a parked
 A repo or free session the user put aside with a name and an optional handoff (ADR-310): its session stopped and left the Sessions list, while Copilot CLI keeps its conversation. Only the user's Resume starts it again, under the same id with the same conversation; a daemon restart or an update never does. The supervisor and task sessions are not parked (a task is paused).
 _Avoid_: archived, saved session, hidden session
 
+**Park handoff** (`ParkedSession.handoff`, `HandoffDraft`, `write_park_handoff`, `parkedApi.askHandoff`; "Handoff" and "Ask the agent" in the Park form):
+A few lines on what a session found, the next step and what is left uncommitted, kept with a parked session (ADR-310). The user writes it, or asks the session's agent to write it with `write_park_handoff`, which fills the Park form while the user has written none of their own (ADR-311). Not a task's **Handoff** (`get_handoff`), which is the work one task hands another.
+_Avoid_: summary (that is a task's report), note
+
 **Closed recently** (`ParkedSession` with `kind: "closed"`, `CLOSED_RECENTLY_DAYS`, `CLOSED_RECENTLY_MAX`; "Closed recently" under the "Parked" tab):
 A repo or free session the user closed with X or Close, kept for 7 days (at most 20) so Resume can bring its conversation back (ADR-310). A session with no conversation yet leaves nothing behind.
 _Avoid_: trash, history, recently deleted

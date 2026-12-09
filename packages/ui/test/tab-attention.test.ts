@@ -22,6 +22,7 @@ function session(id: string, state: TaskState | null, needsAttention: boolean, e
     view: "terminal",
     readRequest: null,
     copyRequest: null,
+    handoffDraft: null,
     usage: null,
     model: null,
     modelInUse: null,
