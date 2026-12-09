@@ -470,11 +470,11 @@ The number of tasks that may run at once before starting another one shows a war
 _Avoid_: task limit, concurrency limit (nothing is limited)
 
 **Paused task** (`Task.paused`, `TaskPause`, `pause-task`, `PausedTask`; "Pause" and "paused" in the UI):
-A task the user put aside for later (ADR-253): its session, its service, its other mise tasks, its checks, its automatic review and the user's shell in its worktree were stopped to free the computer, while its worktree, branch and conversation stay. Only the user's Resume goes on with it, also after a daemon restart, and starts its service again; no agent's `resume_task` does. A paused task is not a running task.
+A task the user put aside for later (ADR-253): its session, its service, its other mise tasks, its checks, its automatic review and the user's shell in its worktree were stopped to free the computer, while its worktree, branch and conversation stay. Only the user's Resume goes on with it, also after a daemon restart, and starts its service again; no agent's `resume_task` does. A paused task is not a running task. It waits under "Paused tasks" in the Parked tab of Sessions, not on the Open tab (ADR-312).
 _Avoid_: frozen (that is a hint of a stuck session), suspended, parked (a parked session left the Sessions list), stopped (a stopped task's session ended, but an agent may resume it)
 
 **Parked session** (`ParkedSession` with `kind: "parked"`, `parkedApi.park`, `SessionParking`, `parked-sessions.json`; "Park" and the "Parked" tab of Sessions in the UI):
-A repo or free session the user put aside with a name and an optional handoff (ADR-310): its session stopped and left the Sessions list, while Copilot CLI keeps its conversation. Only the user's Resume starts it again, under the same id with the same conversation; a daemon restart or an update never does. The supervisor and task sessions are not parked (a task is paused).
+A repo or free session the user put aside with a name and an optional handoff (ADR-310): its session stopped and left the Sessions list, while Copilot CLI keeps its conversation. Only the user's Resume starts it again, under the same id with the same conversation; a daemon restart or an update never does. The supervisor and task sessions are not parked (a task is paused, and a paused task waits in the same tab, ADR-312).
 _Avoid_: archived, saved session, hidden session
 
 **Park handoff** (`ParkedSession.handoff`, `HandoffDraft`, `write_park_handoff`, `parkedApi.askHandoff`; "Handoff" and "Ask the agent" in the Park form):

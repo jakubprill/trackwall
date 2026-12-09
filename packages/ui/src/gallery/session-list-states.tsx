@@ -1,4 +1,4 @@
-import type { ParkedSession, SessionList, TaskOutcome } from "@trackwall/protocol";
+import type { ParkedSession, SessionList, Task, TaskOutcome } from "@trackwall/protocol";
 import { tasksReadyToClose } from "@/lib/ready-to-close";
 import { findEntry, type SessionSelection, sessionRows } from "@/lib/session-entries";
 import { listGroups } from "@/lib/session-groups";
@@ -282,11 +282,13 @@ function parkedEntry(n: number, minutes: number, fields: Partial<ParkedSession> 
 }
 
 /** The Parked side of the list (ADR-310) with `entries`, `selected` picked. */
-function ParkedListOf({ entries, selected }: { entries: ParkedSession[]; selected?: number }) {
+function ParkedListOf({ entries, paused = [], selected }: { entries: ParkedSession[]; paused?: Task[]; selected?: number }) {
   return (
     <ParkedListPanel
-      shelfSwitch={<ShelfSwitch shelf="parked" open={5} parked={entries.length} onShelf={() => {}} />}
+      shelfSwitch={<ShelfSwitch shelf="parked" open={5} parked={entries.length + paused.length} onShelf={() => {}} />}
       parked={{ data: entries }}
+      paused={paused}
+      onSelectTask={() => {}}
       selected={selected === undefined ? undefined : sampleId(selected)}
       onSelect={() => {}}
       onRetry={() => {}}
@@ -296,10 +298,14 @@ function ParkedListOf({ entries, selected }: { entries: ParkedSession[]; selecte
 
 /** Parked sessions, then the ones closed recently: a free one, one without a handoff, one whose conversation is gone, long texts. */
 const parked: GalleryState = {
-  name: "Parked and closed recently",
+  name: "Paused tasks, parked and closed recently",
   render: () => (
     <ParkedListOf
       selected={800}
+      paused={[
+        task(810, { paused: { at: minutesAgo(15), service: null }, title: "Add a discount to the cart" }),
+        task(811, { paused: { at: minutesAgo(60 * 30), service: null }, repo: LONG_REPO, title: LONG_TITLE }),
+      ]}
       entries={[
         parkedEntry(800, 25),
         parkedEntry(801, 60 * 26, { repo: null, title: "Ideas for the release notes", handoff: "" }),

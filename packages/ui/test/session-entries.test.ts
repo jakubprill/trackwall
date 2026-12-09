@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Session, Task, TaskProposal } from "@trackwall/protocol";
+import { openRows, pausedTasks } from "../src/lib/parked-sessions.ts";
 import {
   entryId,
   entrySelection,
@@ -526,5 +527,35 @@ describe("the tabs of a task's panel (ADR-137)", () => {
       "Impact",
       "MCP calls",
     ]);
+  });
+});
+
+describe("paused tasks on the Parked side (ADR-312)", () => {
+  const pause = (t: Task, at: string): Task => ({ ...t, paused: { at, service: null } });
+  const list: Parameters<typeof sessionRows>[0] = {
+    sessions: [],
+    tasks: [task("t1", "2026-12-08T09:00:00Z"), pause(task("t2", "2026-12-08T08:00:00Z"), "2026-12-08T10:00:00Z")],
+    proposals: [],
+    messages: [],
+    lastSupervisor: null,
+    sessionProfile: { name: null },
+  };
+  const open = (selection: Parameters<typeof openRows>[1], of = list) => openRows(sessionRows(of), selection).map((r) => entryId(r.entry));
+
+  test("a paused task leaves the Open side, and comes back to it while it is selected", () => {
+    expect(open(undefined)).toEqual(["t1"]);
+    expect(open({ kind: "task", id: "t2" })).toEqual(["t1", "t2"]);
+  });
+
+  test("a paused task with work under it keeps its place on the Open side", () => {
+    const withChild = { ...list, tasks: [...list.tasks, delegated("t3", "2026-12-08T11:00:00Z", "t2")] };
+
+    expect(open(undefined, withChild)).toContain("t2");
+  });
+
+  test("the Parked side lists the paused tasks, the newest pause first", () => {
+    const older = pause(task("t4", "2026-12-08T07:00:00Z"), "2026-12-08T09:30:00Z");
+
+    expect(pausedTasks([...list.tasks, older]).map((t) => t.id)).toEqual(["t2", "t4"]);
   });
 });

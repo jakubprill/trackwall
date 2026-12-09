@@ -1,4 +1,5 @@
-import { FREE_SESSION, type ParkedSession, type Repo } from "@trackwall/protocol";
+import { FREE_SESSION, type ParkedSession, type Repo, type Task } from "@trackwall/protocol";
+import type { SessionRow, SessionSelection } from "./session-entries.ts";
 
 /**
  * Parked sessions in the Sessions view (ADR-310): the Open and Parked lists, and what changed in
@@ -41,4 +42,21 @@ export function parkedRepoChange(entry: Pick<ParkedSession, "repo" | "branch">, 
  */
 export function takesAgentHandoff(current: string, lastFromAgent: string | undefined): boolean {
   return current.trim() === "" || current === lastFromAgent;
+}
+
+/** The tasks the user paused (ADR-253), which the Parked side lists with the parked sessions, newest pause first. */
+export function pausedTasks(tasks: readonly Task[]): Task[] {
+  return tasks.filter((t) => t.paused !== null).sort((a, b) => (b.paused?.at ?? "").localeCompare(a.paused?.at ?? ""));
+}
+
+/**
+ * The rows of the Open side (ADR-312): a paused task is put aside like a parked session, so it leaves the list for the
+ * Parked side, except while it is selected (the user opened it there, to read it or press Resume) or while work it
+ * delegated sits under it, which would lose its place.
+ */
+export function openRows(rows: readonly SessionRow[], selection: SessionSelection): SessionRow[] {
+  const selected = selection?.kind === "task" ? selection.id : undefined;
+  return rows.filter(
+    ({ entry, children }) => entry.kind !== "task" || entry.task.paused === null || children > 0 || entry.task.id === selected,
+  );
 }

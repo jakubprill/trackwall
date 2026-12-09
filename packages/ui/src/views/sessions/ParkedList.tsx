@@ -1,4 +1,4 @@
-import { CLOSED_RECENTLY_DAYS, type ParkedSession } from "@trackwall/protocol";
+import { CLOSED_RECENTLY_DAYS, type ParkedSession, type Task, taskName } from "@trackwall/protocol";
 import type { ReactNode } from "react";
 import { ErrorWithRetry } from "@/components/ErrorWithRetry";
 import { relativeTime } from "@/lib/format";
@@ -69,14 +69,19 @@ export function ParkedListPanel({
 /** The parked sessions, then the ones closed recently, as the Sessions list's Parked side shows them. */
 function ParkedList({
   parked,
+  paused,
   selected,
   onSelect,
+  onSelectTask,
   onRetry,
 }: {
   parked: Remote<ParkedSession[]>;
+  /** The paused tasks (ADR-253, ADR-312), newest pause first; selecting one opens it on the Open side with Resume. */
+  paused: readonly Task[];
   /** The selected entry's session id. */
   selected: string | undefined;
   onSelect: (session: string) => void;
+  onSelectTask: (task: string) => void;
   onRetry: () => void;
 }) {
   const now = new Date();
@@ -84,10 +89,26 @@ function ParkedList({
   return (
     <nav aria-label="Parked sessions" className="flex-1 overflow-y-auto px-2 pb-4">
       {parked.error && <ErrorWithRetry message={parked.error} onRetry={onRetry} />}
-      {parked.data && parked.data.length === 0 && (
+      {paused.length > 0 && <h3 className="hud-label px-2 pt-1 pb-1">Paused tasks</h3>}
+      {paused.map((task) => (
+        <button
+          key={task.id}
+          type="button"
+          onClick={() => onSelectTask(task.id)}
+          className="hover:bg-accent/40 flex w-full min-w-0 flex-col gap-0.5 rounded-md border border-transparent px-2 py-2 text-left text-xs"
+        >
+          <span className="line-clamp-2 text-sm font-medium break-words">{taskName(task)}</span>
+          <span className="text-muted-foreground flex min-w-0 items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate">{`${task.repo} · ${task.branch}`}</span>
+            {task.paused && <span className="shrink-0 font-mono text-2xs">{relativeTime(task.paused.at, now)}</span>}
+          </span>
+        </button>
+      ))}
+      {paused.length > 0 && shelves.parked.length + shelves.closed.length > 0 && <h3 className="hud-label px-2 pt-3 pb-1">Sessions</h3>}
+      {parked.data && parked.data.length === 0 && paused.length === 0 && (
         <p className="text-muted-foreground px-2 text-sm">
-          Nothing parked. Park a session from its header to put it away with a note, and close one to keep it here for{" "}
-          {CLOSED_RECENTLY_DAYS} days.
+          Nothing parked. Park a session from its header to put it away with a handoff, pause a task to put it here, and close a session to
+          keep it here for {CLOSED_RECENTLY_DAYS} days.
         </p>
       )}
       {shelves.parked.map((entry) => (
